@@ -1,0 +1,459 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/theme.dart';
+import '../../../app/widgets.dart';
+import '../../../core/audio/audio_service.dart';
+import '../../../core/settings/app_settings.dart';
+import '../../customization/domain/board_themes.dart';
+import '../application/game_controller.dart';
+import '../application/match_config.dart';
+import '../application/match_link.dart';
+import '../domain/board_geometry/classic_board.dart';
+import '../domain/models/game_state.dart';
+import '../domain/models/player_color.dart';
+import '../domain/rules/rules_engine.dart';
+import '../rendering/animation/tween_runner.dart';
+import '../rendering/canvas_ludo_renderer.dart';
+import '../rendering/ludo_board_renderer.dart';
+import 'game_hud.dart';
+import 'game_overlays.dart';
+
+/// The match screen: full-bleed 3D scene with Flutter HUD overlays.
+class GameScreen extends ConsumerStatefulWidget {
+  const GameScreen({super.key, required this.config, this.resumeState, this.link});
+  final MatchConfig config;
+  final GameState? resumeState;
+
+  /// Wi-Fi match connection (host or guest); null for a match on this device.
+  final MatchLink? link;
+
+  @override
+  ConsumerState<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObserver {
+  late final CanvasLudoRenderer _renderer;
+  late final GameController _controller;
+  late final RulesEngine _engine;
+  late final AudioService _audio;
+  StreamSubscription<PlayerColor>? _finishSub;
+  StreamSubscription<(PlayerColor, String)>? _emoteSub;
+  StreamSubscription<String>? _endedSub;
+  bool _leftByMenu = false;
+  bool _loading = true;
+  PlayerColor? _winner;
+  String? _emote;
+  Timer? _emoteTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final settings = ref.read(settingsProvider);
+    final store = ref.read(localStoreProvider);
+    _audio = ref.read(audioServiceProvider);
+    final anim = AnimationConfig(speed: settings.animationSpeed);
+    final geometry = ClassicBoardGeometry();
+    _engine = RulesEngine(geometry);
+    _renderer = CanvasLudoRenderer(geometry: geometry);
+    _controller = GameController(
+      config: widget.config,
+      engine: _engine,
+      renderer: _renderer,
+      audio: _audio,
+      animation: anim,
+      autoMoveSingleOption: settings.autoMoveSingleOption,
+      passPlayPrivacy: settings.passPlayPrivacy,
+      resumeFrom: widget.resumeState,
+      link: widget.link,
+      onStateCommitted: widget.link != null
+          ? null
+          : (s) {
+        if (s.isFinished) {
+          store.clearSavedMatch();
+        } else {
+          store.saveMatch({'config': widget.config.toJson(), 'state': s.toJson()});
+        }
+      },
+    );
+    _finishSub = _controller.onFinished.listen(_onFinished);
+    final link = widget.link;
+    if (link != null) {
+      _emoteSub = link.emotes.listen((e) {
+        final name = _controller.state.playerOf(e.$1).seat.name;
+        _showEmote('$name: ${e.$2}');
+      });
+      _endedSub = link.ended.listen(_onLinkEnded);
+    }
+    _boot(settings, anim);
+  }
+
+  Future<void> _boot(AppSettings settings, AnimationConfig anim) async {
+    await _renderer.load(RenderSetup(
+      seats: widget.config.seats,
+      theme: BoardThemes.byId(widget.config.themeId),
+      diceSkin: DiceSkin.byId(widget.link != null ? settings.diceSkinId : widget.config.diceSkinId),
+      quality: settings.quality,
+      viewColor: _controller.localColor ?? widget.config.viewColor,
+      animation: anim,
+    ));
+    _renderer.zoom = settings.cameraZoom;
+    if (!mounted) return;
+    setState(() => _loading = false);
+    _audio.startMusic();
+    await _controller.start();
+  }
+
+  void _onFinished(PlayerColor winner) {
+    if (!mounted) return;
+    final s = _controller.state;
+    final mine = _controller.localColor;
+    if (mine != null) {
+      final me = s.playerOf(mine);
+      ref.read(statsProvider.notifier).record(
+            won: widget.link != null ? winner == mine : s.playerOf(winner).seat.isHuman,
+            captures: me.captures,
+            sixes: me.sixes,
+            tokensHome: me.finishedCount(_engine.finish),
+          );
+    }
+    setState(() => _winner = winner);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final audio = _audio;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      audio.pauseMusic();
+    } else if (state == AppLifecycleState.resumed) {
+      audio.resumeMusic();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _finishSub?.cancel();
+    _emoteSub?.cancel();
+    _endedSub?.cancel();
+    _emoteTimer?.cancel();
+    // The host leaving the match screen returns everyone to the room.
+    final link = widget.link;
+    if (link != null && link.isAuthority && !_leftByMenu) link.leaveMatch();
+    _controller.dispose();
+    _renderer.dispose();
+    _audio.stopMusic();
+    super.dispose();
+  }
+
+  void _onLinkEnded(String reason) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.of(context).pop();
+    messenger?.showSnackBar(SnackBar(content: Text(reason)));
+  }
+
+  void _sendEmote(String text) {
+    widget.link?.sendEmote(text);
+    _showEmote(text);
+  }
+
+  void _showEmote(String text) {
+    _emoteTimer?.cancel();
+    setState(() => _emote = text);
+    _emoteTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _emote = null);
+    });
+  }
+
+  Future<void> _openMenu() async {
+    final link = widget.link;
+    final result = await showGameMenu(
+      context,
+      rules: widget.config.rules,
+      quitLabel: link == null ? null : (link.isAuthority ? 'End match' : 'Leave match'),
+    );
+    if (!mounted) return;
+    if (result == GameMenuResult.quit) {
+      if (link != null) {
+        _leftByMenu = true;
+        _endedSub?.cancel();
+        link.leaveMatch();
+      }
+      Navigator.of(context).pop();
+    } else if (result == GameMenuResult.restart) {
+      ref.read(localStoreProvider).clearSavedMatch();
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(config: widget.config)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    // HUD heights used to fit the board between the panels.
+    _renderer.setViewportInsets(EdgeInsets.only(top: pad.top + 104, bottom: pad.bottom + 132));
+    final theme = BoardThemes.byId(widget.config.themeId);
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (_winner != null) {
+          Navigator.of(context).pop();
+          return;
+        }
+        await _openMenu();
+      },
+      child: Scaffold(
+        backgroundColor: Color(theme.skyBottom),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(child: _renderer.buildView(onTap: _controller.onBoardTap)),
+            ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) => _Hud(
+                controller: _controller,
+                finish: _engine.finish,
+                onMenu: _openMenu,
+                onEmote: _sendEmote,
+                emote: _emote,
+              ),
+            ),
+            if (widget.link != null)
+              ValueListenableBuilder<String?>(
+                valueListenable: widget.link!.problem,
+                builder: (context, problem, _) => problem == null
+                    ? const SizedBox.shrink()
+                    : Positioned(
+                        left: 16,
+                        right: 16,
+                        top: pad.top + 150,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: AppColors.ink.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 18),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(problem,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+              ),
+            if (_loading) LoadingOverlay(theme: theme),
+            ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) {
+                final handover = _controller.awaitingHandover;
+                if (handover == null || _winner != null) return const SizedBox.shrink();
+                return HandoverOverlay(
+                  player: _controller.state.playerOf(handover),
+                  onReady: _controller.confirmHandover,
+                );
+              },
+            ),
+            if (_winner != null)
+              VictoryOverlay(
+                state: _controller.state,
+                standings: _engine.standings(_controller.state),
+                finish: _engine.finish,
+                onHome: () => Navigator.of(context).pop(),
+                homeLabel: widget.link != null ? 'ROOM' : 'HOME',
+                onAgain: widget.link != null
+                    ? null
+                    : () => Navigator.of(context)
+                        .pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(config: widget.config))),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Hud extends StatelessWidget {
+  const _Hud({
+    required this.controller,
+    required this.finish,
+    required this.onMenu,
+    required this.onEmote,
+    required this.emote,
+  });
+
+  final GameController controller;
+  final int finish;
+  final VoidCallback onMenu;
+  final ValueChanged<String> onEmote;
+  final String? emote;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = controller.state;
+    final current = s.currentPlayer;
+    final color = Color(current.color.argb);
+    final banner = controller.banner;
+    final String status;
+    if (s.isFinished) {
+      status = '${s.playerOf(s.winner!).seat.name} wins!';
+    } else if (current.seat.isAi) {
+      status = '${current.seat.name} is playing…';
+    } else if (controller.waitingForRemote) {
+      status = 'Waiting for ${current.seat.name}…';
+    } else if (controller.canSelect) {
+      status = 'Tap a glowing ${current.color.label.toLowerCase()} piece';
+    } else if (controller.canRoll) {
+      status = '${current.seat.name}: roll the dice!';
+    } else {
+      status = '${current.seat.name}\'s turn';
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Column(
+          children: [
+            // ---- Top: menu + all players ----
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  label: 'Game menu',
+                  button: true,
+                  child: Material(
+                    color: Colors.white,
+                    shape: const CircleBorder(),
+                    child: IconButton(onPressed: onMenu, icon: const Icon(Icons.menu_rounded), iconSize: 26),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final p in s.players)
+                        PlayerPanel(player: p, active: p.color == current.color && !s.isFinished, finishProgress: finish),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)),
+              child: Text(status,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+            ),
+            Expanded(
+              child: Align(
+                alignment: const Alignment(0, -0.35),
+                child: IgnorePointer(
+                  child: BannerToast(
+                    text: banner?.text,
+                    color: banner?.color == null ? AppColors.leaf : Color(banner!.color!.argb),
+                  ),
+                ),
+              ),
+            ),
+            // ---- Bottom: current player + dice ----
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.95),
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: color, width: 3),
+                  ),
+                  child: Row(
+                    children: [
+                      CharacterAvatar(characterId: current.seat.characterId, color: color, size: 58, active: true),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(current.seat.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                            Text(
+                              '${current.color.label} · home ${current.finishedCount(finish)}/4'
+                              '${controller.lastDice != null ? ' · rolled ${controller.lastDice}' : ''}',
+                              style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w700, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                      _EmoteButton(onEmote: onEmote),
+                      const SizedBox(width: 6),
+                      DiceButton(
+                        value: controller.lastDice,
+                        enabled: controller.canRoll,
+                        onTap: controller.requestRoll,
+                        color: color,
+                      ),
+                    ],
+                  ),
+                ),
+                if (emote != null)
+                  Positioned(
+                    left: 40,
+                    top: -44,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.ink, width: 2),
+                      ),
+                      child: Text(emote!, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmoteButton extends StatelessWidget {
+  const _EmoteButton({required this.onEmote});
+  final ValueChanged<String> onEmote;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Quick emote',
+      onSelected: onEmote,
+      position: PopupMenuPosition.over,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      itemBuilder: (context) => [
+        for (final e in const ['Nice move!', 'Oops!', 'Hurry up!', 'Good game!', 'So close!'])
+          PopupMenuItem(value: e, child: Text(e, style: const TextStyle(fontWeight: FontWeight.w800))),
+      ],
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(color: AppColors.meadow, borderRadius: BorderRadius.circular(14)),
+        child: const Icon(Icons.chat_bubble_rounded, color: AppColors.inkSoft),
+      ),
+    );
+  }
+}

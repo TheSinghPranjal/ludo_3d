@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_3d/app/app.dart';
+import 'package:ludo_3d/core/audio/audio_service.dart';
+import 'package:ludo_3d/core/settings/app_settings.dart';
+import 'package:ludo_3d/features/game/application/match_config.dart';
+import 'package:ludo_3d/features/game/domain/models/game_state.dart';
+import 'package:ludo_3d/features/game/domain/models/player_color.dart';
+import 'package:ludo_3d/features/game/domain/rules/ludo_rules.dart';
+import 'package:ludo_3d/features/game/presentation/game_screen.dart';
+import 'package:ludo_3d/features/home/presentation/home_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<Widget> app(Widget home) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  return ProviderScope(
+    overrides: [
+      localStoreProvider.overrideWithValue(LocalStore(prefs)),
+      audioServiceProvider.overrideWithValue(AudioService(enabled: false)),
+    ],
+    child: HoppyLudoApp(home: home),
+  );
+}
+
+Future<void> frames(WidgetTester tester, int n) async {
+  for (var i = 0; i < n; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+void main() {
+  testWidgets('home screen shows main menu and navigates to mode select', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(await app(const HomeScreen()));
+    await frames(tester, 5);
+    expect(find.text('PLAY'), findsOneWidget);
+    expect(find.text('Wi-Fi Play'), findsOneWidget);
+    expect(find.text('Pass & Play'), findsOneWidget);
+    await tester.tap(find.text('PLAY'));
+    await frames(tester, 30);
+    expect(find.text('Play with Computer'), findsOneWidget);
+    expect(find.text('Pass & Play'), findsOneWidget);
+    await tester.tap(find.text('Play with Computer'));
+    await frames(tester, 30);
+    expect(find.text('START MATCH'), findsOneWidget);
+    expect(find.text('Hard'), findsOneWidget);
+  });
+
+  testWidgets('game screen loads the 3D board, rolls on tap and locks input while rolling', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final config = MatchConfig(
+      mode: MatchMode.vsComputer,
+      rules: LudoRules.classic,
+      seats: const [
+        PlayerSeat(color: PlayerColor.red, name: 'Me', controller: SeatController.human, characterId: 'panda'),
+        PlayerSeat(color: PlayerColor.yellow, name: 'Fox AI', controller: SeatController.ai, characterId: 'fox'),
+      ],
+    );
+    await tester.pumpWidget(await app(GameScreen(config: config)));
+    await frames(tester, 60);
+    expect(find.text('ROLL'), findsOneWidget);
+    expect(find.textContaining('roll the dice'), findsOneWidget);
+    await tester.tap(find.text('ROLL'));
+    await frames(tester, 3);
+    expect(find.text('ROLL'), findsNothing, reason: 'input locked while the dice rolls');
+    await frames(tester, 200);
+    expect(find.textContaining('rolled'), findsWidgets);
+    // Leave the screen cleanly (renderer + controller disposal).
+    await tester.pumpWidget(const SizedBox());
+    await frames(tester, 2);
+  });
+
+  testWidgets('settings screen shows rules and quality presets', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(await app(const HomeScreen()));
+    await frames(tester, 3);
+    await tester.tap(find.byTooltip('Settings'));
+    await frames(tester, 30);
+    expect(find.text('Graphics quality'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Roll a 6 to bring a token out'), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Classic'), findsOneWidget);
+    expect(find.textContaining('Roll a 6 to bring a token out'), findsOneWidget);
+  });
+}
