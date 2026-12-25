@@ -22,11 +22,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
   void _go() {
     if (!mounted || _left) return;
     _left = true;
-    Navigator.of(context).pushReplacement(PageRouteBuilder(
-      pageBuilder: (_, _, _) => const HomeScreen(),
-      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-      transitionDuration: const Duration(milliseconds: 400),
-    ));
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        pageBuilder: (_, _, _) => const HomeScreen(),
+        transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+        transitionDuration: const Duration(milliseconds: 400),
+      ),
+    );
   }
 
   @override
@@ -61,12 +63,25 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                   ),
                   Opacity(
                     opacity: t.clamp(0, 1),
-                    child: const Text('Hoppy Ludo 3D',
-                        style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                    child: const Text(
+                      'Hoppy Ludo 3D',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 4),
-                  Text('Roll · Hop · Capture · Home',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(
+                    'Roll · Hop · Capture · Home',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 28),
                   Container(
                     width: 200,
@@ -76,7 +91,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                     child: FractionallySizedBox(
                       widthFactor: bar,
                       child: Container(
-                          decoration: BoxDecoration(color: AppColors.sun, borderRadius: BorderRadius.circular(5))),
+                        decoration: BoxDecoration(color: AppColors.sun, borderRadius: BorderRadius.circular(5)),
+                      ),
                     ),
                   ),
                 ],

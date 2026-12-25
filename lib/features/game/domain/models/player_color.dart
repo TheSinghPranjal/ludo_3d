@@ -12,12 +12,12 @@ enum PlayerColor {
         PlayerColor.blue => 'Blue',
       };
 
-  /// ARGB colour used by UI and renderer (rich, not fully saturated).
+  /// ARGB colour used by UI and renderer (bright toy colours).
   int get argb => switch (this) {
-        PlayerColor.red => 0xFFD9463E,
-        PlayerColor.green => 0xFF2F9B4F,
-        PlayerColor.yellow => 0xFFF0B429,
-        PlayerColor.blue => 0xFF2F6FD6,
+        PlayerColor.red => 0xFFE3242B,
+        PlayerColor.green => 0xFF149A3A,
+        PlayerColor.yellow => 0xFFFBB70C,
+        PlayerColor.blue => 0xFF1470EC,
       };
 
   /// Lighter tint for tiles/backgrounds.

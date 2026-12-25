@@ -125,7 +125,7 @@ class Rasterizer {
   /// Layers whose nodes are stacked in a known order (board pieces resting
   /// on each other): each node is depth-sorted on its own and nodes are drawn
   /// in scene order, avoiding painter errors between large coplanar faces.
-  static const perNodeLayers = {RenderLayer.boardTiles};
+  static const perNodeLayers = {RenderLayer.boardBase, RenderLayer.boardTiles};
 
   ui.Canvas? _perNodeCanvas;
   int _perNodeCount = 0;

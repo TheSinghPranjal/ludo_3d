@@ -73,6 +73,17 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
 
   static const double kElevation = 0.84;
 
+  /// Edge length; fits between the four parked tokens of a base.
+  static const double kDiceSize = 1.0;
+
+  /// The die rests turned from the camera so three faces are visible.
+  static const double _restYaw = 0.5;
+
+  static int _towardWhite(int argb, double t) {
+    int ch(int s) => ((argb >> s) & 0xFF) + ((255 - ((argb >> s) & 0xFF)) * t).round();
+    return 0xFF000000 | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+  }
+
   /// Characters are a little larger than a tile, like toy figures.
   static const double kTokenScale = 1.45;
 
@@ -94,7 +105,10 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
       ..skyTop = t.skyTop
       ..skyBottom = t.skyBottom
       ..fogColor = t.fog
-      ..hemiGround = t.hemiGround
+      // Bright, evenly lit toys: soften the coloured bounce light.
+      ..hemiGround = _towardWhite(t.hemiGround, 0.5)
+      ..ambient = 0.62
+      ..diffuse = 0.5
       ..sunColor = t.sun;
     scene.root.clear();
     _actors.clear();
@@ -133,7 +147,8 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
     }
 
     // Dice
-    _dice = SceneNode(name: 'dice', mesh: DiceBuilder.build(setup.diceSkin, size: 0.86), shadowRadius: 0.42);
+    _dice = SceneNode(name: 'dice', mesh: DiceBuilder.build(setup.diceSkin, size: kDiceSize), shadowRadius: 0.52)
+      ..emissiveStrength = 0.1;
     scene.root.add(_dice!);
     _effects = EffectsSystem(scene.root);
 
@@ -146,6 +161,7 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
       final d = 30 + _random.nextDouble() * 12;
       _clouds[i].position.setValues(math.sin(a) * d, 9 + _random.nextDouble() * 4, math.cos(a) * d);
     }
+    _dice!.rotation = Quaternion.axisAngle(Vector3(0, 1, 0), camera.azimuth + _restYaw);
     scene.markStaticDirty();
     _fitSize = Size.zero;
     _loaded = true;
@@ -162,7 +178,7 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
 
   Vector3 _diceRest(PlayerColor c) {
     final centre = ClassicBoardGeometry.gridToWorld(geometry.baseCentre(c));
-    return Vector3(centre.x, 0.22 + 0.43, centre.z);
+    return Vector3(centre.x, 0.22 + kDiceSize / 2, centre.z);
   }
 
   /// Computes resting position/scale for every token, separating tokens that
@@ -255,7 +271,7 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
     final rest = _diceRest(color);
     final towardCentre = (-rest.clone()..y = 0)..normalize();
     final start = rest + towardCentre * 1.6 + Vector3(0, 2.4, 0);
-    final yaw = Quaternion.axisAngle(Vector3(0, 1, 0), camera.azimuth + (_random.nextDouble() - 0.5) * 0.5);
+    final yaw = Quaternion.axisAngle(Vector3(0, 1, 0), camera.azimuth + _restYaw + (_random.nextDouble() - 0.5) * 0.3);
     final finalRot = yaw * DiceBuilder.faceUp(value);
     final a1 = (2 + _random.nextInt(2)) * 2 * math.pi + _random.nextDouble();
     final a2 = (1 + _random.nextInt(2)) * 2 * math.pi + _random.nextDouble();

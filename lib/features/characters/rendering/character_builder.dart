@@ -27,6 +27,9 @@ class Detail {
   static const low = Detail(9, 6, 6, 4);
   static const medium = Detail(12, 8, 7, 5);
   static const high = Detail(16, 11, 9, 6);
+
+  /// Smooth silhouettes for a single large character (home screen).
+  static const showcase = Detail(32, 22, 22, 14);
 }
 
 const double kPedestalHeight = 0.1;
@@ -60,13 +63,20 @@ class CharacterBuilder {
     });
 
     // ---- Body --------------------------------------------------------------
+    final smooth = identical(d, Detail.showcase);
     final b = MeshBuilder();
+    final decals = <MeshSolid, List<MeshSolid>>{};
     final bs = s.bodyScale;
     final isSnowman = s.extras.contains(CharacterExtra.snowmanHat);
     final dark = s.accent;
     const blush = 0xFFF59AA8;
     final headY = isSnowman ? 0.56 : 0.52;
     const headR = 0.2;
+    // Chibi proportions: everything on the head is built at the base size and
+    // scaled up around the head centre.
+    const headScale = 1.15;
+    void headGroup(void Function() fn) => b.withTransform(trs(y: headY, sx: headScale, sy: headScale, sz: headScale),
+        () => b.withTransform(trs(y: -headY), fn));
 
     void ell(double x, double y, double z, double rx, double ry, double rz, int c,
         {bool small = false, double rotX = 0, double rotY = 0, double rotZ = 0, int prio = 0}) {
@@ -84,16 +94,29 @@ class CharacterBuilder {
       });
     }
 
+    // Tapering tail that curls up and out to one side.
+    void tail(double thick) {
+      final n = smooth ? 16 : 7;
+      for (var i = 0; i < n; i++) {
+        final t = i / (n - 1);
+        final r = thick * (1 - 0.64 * t);
+        final curl = math.pow(t, 1.4).toDouble();
+        ell(0.17 * curl, 0.11 + 0.15 * curl, -0.13 - 0.21 * math.sin(t * math.pi / 2), r, r, r * 1.15, s.body, small: true);
+      }
+    }
+
     // Feet
     ell(-0.09, 0.035, 0.05, 0.075, 0.045, 0.095, s.limbColor, small: true);
     ell(0.09, 0.035, 0.05, 0.075, 0.045, 0.095, s.limbColor, small: true);
 
     if (isSnowman) {
       ell(0, 0.18, 0, 0.21, 0.19, 0.2, s.body);
+      final torso = b.solids.last;
       // buttons
       for (final y in [0.14, 0.22, 0.30]) {
         ell(0, y, 0.19 - (y - 0.18).abs() * 0.4, 0.022, 0.022, 0.015, dark, small: true, prio: 2);
       }
+      decals[torso] = b.solids.sublist(b.solids.length - 3);
       // stick arms
       for (final side in [-1.0, 1.0]) {
         b.withTransform(trs(x: side * 0.18, y: 0.26, z: 0, rz: -side * 1.1), () {
@@ -109,23 +132,27 @@ class CharacterBuilder {
         if (s.snout == SnoutStyle.beak) {
           ell(side * 0.2, 0.22, 0.0, 0.04, 0.13, 0.08, s.body, small: true, rotZ: side * 0.35, prio: 3);
         } else {
-          ell(side * 0.19 * bs, 0.24 * bs, 0.05, 0.06, 0.1, 0.06, s.limbColor, small: true, rotZ: side * 0.55, prio: 3);
+          ell(side * 0.19 * bs, 0.24 * bs, 0.05, 0.06, 0.1, 0.06, s.limbColor, small: true, rotZ: side * (smooth ? 0.32 : 0.55), prio: 3);
         }
       }
     }
 
     // Team scarf (clear colour identification even for identical animals).
-    b.withTransform(trs(y: headY - headR * 0.92), () {
+    b.withTransform(trs(y: headY - headR * 1.0), () {
       b.withPriority(2, () => b.cylinder(0.17, 0.155, 0.055, team, segments: d.big, capTop: false));
     });
 
+    late final MeshSolid headSolid;
+    headGroup(() {
     // Head
     ell(0, headY, 0, headR * 1.05, headR * 0.95, headR, s.headColor);
+    headSolid = b.solids.last;
 
     // Cheeks
-    if (s.snout != SnoutStyle.beak && s.snout != SnoutStyle.croc) {
-      ell(-0.13, headY - 0.05, 0.13, 0.035, 0.022, 0.02, blush, small: true, prio: 2);
-      ell(0.13, headY - 0.05, 0.13, 0.035, 0.022, 0.02, blush, small: true, prio: 2);
+    if (s.snout != SnoutStyle.beak && s.snout != SnoutStyle.croc && s.snout != SnoutStyle.dino) {
+      ell(-0.125, headY - 0.05, 0.14, 0.04, 0.026, 0.022, blush, small: true, prio: 2);
+      ell(0.125, headY - 0.05, 0.14, 0.04, 0.026, 0.022, blush, small: true, prio: 2);
+      decals[headSolid] = b.solids.sublist(b.solids.length - 2);
     }
 
     // Ears
@@ -134,7 +161,7 @@ class CharacterBuilder {
         for (final side in [-1.0, 1.0]) {
           final earColor = s.extras.contains(CharacterExtra.pandaPatches) ? dark : s.headColor;
           ell(side * 0.14, headY + 0.16, -0.02, 0.065, 0.065, 0.04, earColor, small: true);
-          ell(side * 0.14, headY + 0.16, 0.012, 0.035, 0.035, 0.02, _mix(earColor, s.belly, 0.6), small: true, prio: 1);
+          ell(side * 0.14, headY + 0.16, 0.012, 0.035, 0.035, 0.02, _mix(earColor, s.belly, s.extras.contains(CharacterExtra.pandaPatches) ? 0.08 : 0.6), small: true, prio: 1);
         }
       case EarStyle.long:
         for (final side in [-1.0, 1.0]) {
@@ -205,6 +232,8 @@ class CharacterBuilder {
         ell(0.05, headY - 0.02, 0.25, 0.014, 0.012, 0.01, noseC, small: true, prio: 4);
     }
 
+    }); // headGroup
+
     // Extras
     for (final e in s.extras) {
       switch (e) {
@@ -212,10 +241,12 @@ class CharacterBuilder {
           break; // drawn with the eyes so they stay aligned when blinking
         case CharacterExtra.mane:
           const n = 12;
-          for (var i = 0; i < n; i++) {
-            final a = 2 * math.pi * i / n;
-            ell(math.cos(a) * 0.19, headY + math.sin(a) * 0.18, -0.06, 0.085, 0.085, 0.06, s.accent, small: true);
-          }
+          headGroup(() {
+            for (var i = 0; i < n; i++) {
+              final a = 2 * math.pi * i / n;
+              ell(math.cos(a) * 0.19, headY + math.sin(a) * 0.18, -0.06, 0.085, 0.085, 0.06, s.accent, small: true);
+            }
+          });
           // tail tuft
           ell(0, 0.12, -0.24, 0.05, 0.05, 0.05, s.accent, small: true);
         case CharacterExtra.stripes:
@@ -225,27 +256,41 @@ class CharacterBuilder {
                 b.withPriority(2, () => b.box(0.02, 0.025, 0.12, dark));
               });
             }
-            b.withTransform(trs(x: side * 0.06, y: headY + 0.175, z: 0.04, rz: side * 0.5), () {
-              b.withPriority(2, () => b.box(0.025, 0.02, 0.1, dark));
-            });
+            headGroup(() => b.withTransform(trs(x: side * 0.06, y: headY + 0.175, z: 0.04, rz: side * 0.5), () {
+                  b.withPriority(2, () => b.box(0.025, 0.02, 0.1, dark));
+                }));
           }
-          b.withTransform(trs(y: headY + 0.19, z: 0.03), () => b.withPriority(2, () => b.box(0.025, 0.02, 0.12, dark)));
+          // Bands across the arms and brow.
+          for (final side in [-1.0, 1.0]) {
+            for (final y in [0.2, 0.26]) {
+              ell(side * (0.21 + (y - 0.2) * -0.35), y, 0.06, 0.05, 0.011, 0.058, dark, small: true, rotZ: side * 0.32, prio: 4);
+            }
+          }
+          headGroup(() => b.withTransform(
+              trs(y: headY + 0.19, z: 0.03), () => b.withPriority(2, () => b.box(0.025, 0.02, 0.12, dark))));
         case CharacterExtra.snowmanHat:
-          b.withTransform(trs(y: headY + 0.15), () {
+          headGroup(() => b.withTransform(trs(y: headY + 0.15), () {
             b.cylinder(0.17, 0.17, 0.02, dark, segments: d.big, capBottom: true);
             b.withTransform(trs(y: 0.02), () => b.cylinder(0.11, 0.11, 0.16, dark, segments: d.big));
-            b.withTransform(trs(y: 0.04), () => b.cylinder(0.112, 0.112, 0.03, 0xFFD9463E, segments: d.big, capTop: false));
-          });
+            b.withTransform(
+                trs(y: 0.04),
+                () => b.withPriority(
+                    2, () => b.cylinder(0.112, 0.112, 0.03, 0xFFD9463E, segments: d.big, capTop: false)));
+          }));
         case CharacterExtra.spikes:
-          for (var i = 0; i < 4; i++) {
-            final y = headY + 0.15 - i * 0.12;
-            final z = -0.12 - i * 0.04;
-            cone(0, y, z, 0.045, 0.09, s.accent, rotX: -0.9);
+          // A crest over the crown and down the back, standing on the surface.
+          for (var i = 0; i < 5; i++) {
+            final a = 0.1 + i * 0.42;
+            const r = headR * headScale * 0.93;
+            cone(0, headY + math.cos(a) * r, -math.sin(a) * r, 0.05, 0.1, s.accent, rotX: -a);
           }
-          cone(0, 0.12, -0.15, 0.09, 0.22, s.body, rotX: -1.9); // tail
+          for (final (y, z) in const [(0.29, -0.15), (0.2, -0.165)]) {
+            cone(0, y, z, 0.045, 0.09, s.accent, rotX: -1.4);
+          }
+          tail(0.1);
         case CharacterExtra.tusks:
           for (final side in [-1.0, 1.0]) {
-            cone(side * 0.07, headY - 0.1, 0.16, 0.018, 0.08, 0xFFFFFFF0, rotX: 1.2);
+            headGroup(() => cone(side * 0.07, headY - 0.1, 0.16, 0.018, 0.08, 0xFFFFFFF0, rotX: 1.2));
           }
         case CharacterExtra.bushyTail:
           ell(0.05, 0.16, -0.22, 0.08, 0.08, 0.14, s.body, rotX: -0.6);
@@ -261,13 +306,14 @@ class CharacterBuilder {
           for (var i = 0; i < 4; i++) {
             ell(0, 0.42 - i * 0.09, -0.16 - i * 0.02, 0.04, 0.025, 0.035, s.accent, small: true);
           }
-          cone(0, 0.08, -0.15, 0.08, 0.24, s.body, rotX: -1.95);
+          tail(0.085);
       }
     }
 
     // ---- Eyes (separate for blinking) ----------------------------------------
-    final eyeY = headY + 0.02;
+    final eyeY = headY + 0.02 * headScale;
     final eyes = MeshBuilder();
+    eyes.push(trs(sx: headScale, sy: headScale, sz: headScale));
     final eyeSpacing = s.snout == SnoutStyle.croc ? 0.085 : 0.075;
     final eyeZ = s.snout == SnoutStyle.croc ? 0.12 : 0.165;
     if (s.extras.contains(CharacterExtra.pandaPatches)) {
@@ -279,16 +325,33 @@ class CharacterBuilder {
     }
     for (final side in [-1.0, 1.0]) {
       eyes.withTransform(trs(x: side * eyeSpacing, z: eyeZ), () {
-        eyes.withPriority(4, () => eyes.ellipsoid(0.048, 0.058, 0.028, 0xFFFFFFFF, segments: d.small, rings: d.smallRings));
+        eyes.withPriority(4, () => eyes.ellipsoid(0.052, 0.062, 0.028, 0xFFFFFFFF, segments: d.small, rings: d.smallRings));
       });
-      eyes.withTransform(trs(x: side * eyeSpacing, y: -0.004, z: eyeZ + 0.016), () {
-        eyes.withPriority(6, () => eyes.ellipsoid(0.031, 0.04, 0.018, 0xFF1C1A22, segments: d.small, rings: d.smallRings));
+      eyes.withTransform(trs(x: side * eyeSpacing, y: -0.005, z: eyeZ + 0.016), () {
+        eyes.withPriority(6, () => eyes.ellipsoid(0.038, 0.047, 0.019, 0xFF1C1A22, segments: d.small, rings: d.smallRings));
       });
-      eyes.withTransform(trs(x: side * eyeSpacing + 0.01, y: 0.014, z: eyeZ + 0.03), () {
-        eyes.withPriority(8, () => eyes.ellipsoid(0.011, 0.012, 0.006, 0xFFFFFFFF, segments: 5, rings: 3));
+      eyes.withTransform(trs(x: side * eyeSpacing + 0.013, y: 0.016, z: eyeZ + 0.032), () {
+        eyes.withPriority(8, () => eyes.ellipsoid(0.015, 0.016, 0.006, 0xFFFFFFFF,
+            segments: math.max(6, d.small ~/ 2), rings: math.max(3, d.smallRings ~/ 2)));
+      });
+      eyes.withTransform(trs(x: side * eyeSpacing - 0.014, y: -0.02, z: eyeZ + 0.03), () {
+        eyes.withPriority(8, () => eyes.ellipsoid(0.007, 0.007, 0.004, 0xFFFFFFFF,
+            segments: math.max(5, d.small ~/ 2), rings: math.max(3, d.smallRings ~/ 3)));
       });
     }
+    eyes.pop();
 
+    if (!identical(d, Detail.low)) {
+      // Trim hidden, intersecting geometry so painter's sorting gives clean
+      // curves where shapes meet instead of jagged triangle edges.
+      // Eyes are decals sunk into the head and face; only raised features
+      // such as the muzzle trim them.
+      eyes.carve(
+        others: [for (final x in b.solids) if (x.priority >= 2) x],
+        othersOffset: Vector3(0, -eyeY, 0),
+      );
+      b.carve(keep: decals);
+    }
     return CharacterMeshes(pedestal: ped.build(), body: b.build(), eyes: eyes.build(), eyeY: eyeY);
   }
 

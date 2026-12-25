@@ -11,6 +11,7 @@ import '../features/characters/rendering/character_builder.dart';
 import '../features/game/rendering/engine/camera.dart';
 import '../features/game/rendering/engine/rasterizer.dart';
 import '../features/game/rendering/engine/scene.dart';
+import '../features/game/rendering/preview_scene.dart';
 import 'theme.dart';
 
 /// Rounded, slightly bouncy tappable card used across menus.
@@ -112,19 +113,37 @@ class BigButton extends ConsumerWidget {
 class CharacterPortraits {
   static final Map<String, Future<ui.Image>> _cache = {};
 
-  static Future<ui.Image> get(String characterId, int teamColor, {int size = 160}) {
-    final key = '$characterId|$teamColor|$size';
+  /// Drops cached portraits (tests: futures must not outlive their test).
+  static void clearCache() => _cache.clear();
+
+  /// Smooth, softly lit portrait framed like [Preview3D]'s showcase view.
+  static Future<ui.Image> showcase(String characterId, int teamColor, {int size = 480}) =>
+      _cache.putIfAbsent('showcase|$characterId|$teamColor|$size', () async {
+        final parts = Preview3D.showcaseScene(characterId, teamColor);
+        final scene = Scene(lighting: parts.lighting)..root.add(parts.root);
+        final rec = ui.PictureRecorder();
+        final r = Rasterizer()..render(ui.Canvas(rec), ui.Size.square(size.toDouble()), scene, parts.camera);
+        final img = await rec.endRecording().toImage(size, size);
+        r.dispose();
+        return img;
+      });
+
+  static Future<ui.Image> get(String characterId, int teamColor, {int size = 160, bool pedestal = true}) {
+    final key = '$characterId|$teamColor|$size|$pedestal';
     return _cache.putIfAbsent(key, () async {
       final scene = Scene();
       scene.lighting
         ..skyTop = 0x00000000
         ..skyBottom = 0x00000000
+        ..fogColor = 0x00000000
         ..fogMax = 0;
       final m = CharacterBuilder.build(CharacterCatalog.byId(characterId), teamColor, Detail.medium);
       final body = SceneNode(mesh: m.body, position: vm.Vector3(0, kPedestalHeight, 0))
         ..add(SceneNode(mesh: m.eyes, position: vm.Vector3(0, m.eyeY, 0)));
-      scene.root.add(SceneNode(mesh: m.pedestal)..add(body));
-      final cam = OrbitCamera(target: vm.Vector3(0, 0.6, 0), elevation: 0.2, distance: 1.55, fovY: 0.6);
+      scene.root.add(SceneNode(mesh: pedestal ? m.pedestal : null)..add(body));
+      final cam = pedestal
+          ? OrbitCamera(target: vm.Vector3(0, 0.6, 0), elevation: 0.2, distance: 1.55, fovY: 0.6)
+          : OrbitCamera(target: vm.Vector3(0, 0.43, 0), elevation: 0.15, distance: 1.45, fovY: 0.6);
       final rec = ui.PictureRecorder();
       final r = Rasterizer();
       r.render(ui.Canvas(rec), ui.Size(size.toDouble(), size.toDouble()), scene, cam);

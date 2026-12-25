@@ -22,7 +22,7 @@ class AppSettings {
     this.characterId = 'panda',
     this.boardThemeId = 'garden',
     this.diceSkinId = 'classic',
-    this.passPlayPrivacy = true,
+    this.passPlayPrivacy = false,
     this.autoMoveSingleOption = true,
     this.analyticsOptIn = false,
   });
@@ -40,6 +40,7 @@ class AppSettings {
   final String characterId;
   final String boardThemeId;
   final String diceSkinId;
+  /// Show a "pass the device" screen between Pass & Play turns.
   final bool passPlayPrivacy;
 
   /// Automatically play the move when only one token can move.
@@ -99,7 +100,7 @@ class AppSettings {
         'characterId': characterId,
         'boardThemeId': boardThemeId,
         'diceSkinId': diceSkinId,
-        'passPlayPrivacy': passPlayPrivacy,
+        'passPlayHandover': passPlayPrivacy,
         'autoMoveSingleOption': autoMoveSingleOption,
         'analyticsOptIn': analyticsOptIn,
       };
@@ -123,7 +124,9 @@ class AppSettings {
       characterId: pick('characterId', d.characterId),
       boardThemeId: pick('boardThemeId', d.boardThemeId),
       diceSkinId: pick('diceSkinId', d.diceSkinId),
-      passPlayPrivacy: pick('passPlayPrivacy', d.passPlayPrivacy),
+      // Saved under a new key: the old 'passPlayPrivacy' was on by default and
+      // stored for everyone, so it does not reflect a choice.
+      passPlayPrivacy: pick('passPlayHandover', d.passPlayPrivacy),
       autoMoveSingleOption: pick('autoMoveSingleOption', d.autoMoveSingleOption),
       analyticsOptIn: pick('analyticsOptIn', d.analyticsOptIn),
     );

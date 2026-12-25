@@ -24,7 +24,7 @@ void main() {
       r.render(ui.Canvas(rec), const ui.Size(900, 220), scene, cam);
       final img = await rec.endRecording().toImage(900, 220);
       final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('build/snapshots/dice_faces.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      (File('build/snapshots/dice_faces.png')..createSync(recursive: true)).writeAsBytesSync(bytes!.buffer.asUint8List());
     });
   });
 }

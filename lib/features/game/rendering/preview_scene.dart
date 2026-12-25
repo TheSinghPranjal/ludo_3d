@@ -20,19 +20,24 @@ enum PreviewKind { character, dice, board }
 /// Small live 3D view used by menus: a character turntable, a spinning die
 /// or a miniature themed board. Uses the same engine as the match renderer.
 class Preview3D extends StatefulWidget {
-  const Preview3D.character({super.key, required String this.characterId, this.teamColor = 0xFFD9463E, this.spin = true})
+  const Preview3D.character(
+      {super.key, required String this.characterId, this.teamColor = 0xFFD9463E, this.spin = true, this.stage = false, this.showcase = false})
       : kind = PreviewKind.character,
         diceSkin = null,
         theme = null;
 
   const Preview3D.dice({super.key, required DiceSkin this.diceSkin, this.spin = true})
       : kind = PreviewKind.dice,
+        stage = false,
+        showcase = false,
         characterId = null,
         teamColor = 0,
         theme = null;
 
   const Preview3D.board({super.key, required BoardTheme this.theme, this.spin = false})
       : kind = PreviewKind.board,
+        stage = false,
+        showcase = false,
         characterId = null,
         teamColor = 0,
         diceSkin = null;
@@ -43,6 +48,62 @@ class Preview3D extends StatefulWidget {
   final DiceSkin? diceSkin;
   final BoardTheme? theme;
   final bool spin;
+
+  /// Character only: hide the built-in pedestal and frame the character
+  /// close up, for screens that paint their own stage underneath.
+  final bool stage;
+
+  /// Character only: smooth high-detail model under soft studio light, with
+  /// its feet planted. The view spans [showcaseSpan] world units vertically,
+  /// starting [showcaseFloor] below the feet; every character is scaled to be
+  /// at most [showcaseHeight] tall so ears and hats are never clipped.
+  final bool showcase;
+
+  static const showcaseSpan = 0.92;
+  static const showcaseFloor = 0.05;
+  static const showcaseHeight = 0.79;
+
+  /// Long-tailed characters pose at an angle so the tail shows.
+  static const _showcaseTurn = {'crocodile': -0.42, 'dinosaur': -0.6};
+
+  /// Scene pieces for a showcase character, shared with still portraits.
+  static ({SceneLighting lighting, OrbitCamera camera, SceneNode root, SceneNode body, SceneNode eyes}) showcaseScene(
+    String characterId,
+    int teamColor,
+  ) {
+    final m = CharacterBuilder.build(CharacterCatalog.byId(characterId), teamColor, Detail.showcase);
+    final eyes = SceneNode(mesh: m.eyes, position: Vector3(0, m.eyeY, 0));
+    final body = SceneNode(mesh: m.body)..add(eyes);
+    var top = 0.0;
+    for (var i = 1; i < m.body.positions.length; i += 3) {
+      top = math.max(top, m.body.positions[i]);
+    }
+    const distance = 3.0;
+    return (
+      lighting: SceneLighting(
+        sunDirection: Vector3(-0.35, 0.75, 0.75),
+        sunColor: 0xFFFFFAF0,
+        ambient: 0.76,
+        diffuse: 0.34,
+        skyTop: 0x00000000,
+        skyBottom: 0x00000000,
+        fogColor: 0x00000000,
+        fogMax: 0,
+        hemiGround: 0xFFC4BFC6,
+      ),
+      camera: OrbitCamera(
+        target: Vector3(0, showcaseSpan / 2 - showcaseFloor, 0),
+        elevation: 0.08,
+        distance: distance,
+        fovY: 2 * math.atan(showcaseSpan / 2 / distance),
+      ),
+      root: SceneNode(scale: Vector3.all(math.min(1.0, showcaseHeight / top)))
+        ..rotation = Quaternion.axisAngle(Vector3(0, 1, 0), _showcaseTurn[characterId] ?? 0)
+        ..add(body),
+      body: body,
+      eyes: eyes,
+    );
+  }
 
   @override
   State<Preview3D> createState() => _Preview3DState();
@@ -76,7 +137,9 @@ class _Preview3DState extends State<Preview3D> with SingleTickerProviderStateMix
     if (old.characterId != widget.characterId ||
         old.diceSkin?.id != widget.diceSkin?.id ||
         old.theme?.id != widget.theme?.id ||
-        old.teamColor != widget.teamColor) {
+        old.teamColor != widget.teamColor ||
+        old.stage != widget.stage ||
+        old.showcase != widget.showcase) {
       _build();
       _frame.value++;
     }
@@ -87,19 +150,41 @@ class _Preview3DState extends State<Preview3D> with SingleTickerProviderStateMix
     _scene.lighting
       ..skyTop = 0x00000000
       ..skyBottom = 0x00000000
+      ..fogColor = 0x00000000
       ..fogMax = 0;
     switch (widget.kind) {
+      case PreviewKind.character when widget.showcase:
+        final (lighting: lighting, camera: camera, root: root, body: body, eyes: eyes) = Preview3D.showcaseScene(
+          widget.characterId!,
+          widget.teamColor,
+        );
+        _scene.lighting = lighting;
+        _camera = camera;
+        _bodyNode = body;
+        _eyes = eyes;
+        _scene.root.add(root);
+        _subject = root;
       case PreviewKind.character:
         final m = CharacterBuilder.build(CharacterCatalog.byId(widget.characterId!), widget.teamColor, Detail.high);
-        final root = SceneNode(mesh: m.pedestal, shadowRadius: 0.34);
+        final root = SceneNode(mesh: widget.stage ? null : m.pedestal, shadowRadius: widget.stage ? 0 : 0.34);
         _bodyNode = SceneNode(mesh: m.body, position: Vector3(0, kPedestalHeight, 0));
         _eyes = SceneNode(mesh: m.eyes, position: Vector3(0, m.eyeY, 0));
         _bodyNode!.add(_eyes!);
         root.add(_bodyNode!);
         _scene.root.add(root);
         _subject = root;
-        _camera = OrbitCamera(target: Vector3(0, 0.42, 0), elevation: 0.32, distance: 2.6, fovY: 0.55);
+        _camera = widget.stage
+            ? OrbitCamera(target: Vector3(0, 0.44, 0), elevation: 0.16, distance: 1.6, fovY: 0.55)
+            : OrbitCamera(target: Vector3(0, 0.42, 0), elevation: 0.32, distance: 2.6, fovY: 0.55);
       case PreviewKind.dice:
+        // Soft light from the viewer's side keeps every visible face readable.
+        _scene.lighting.sunDirection
+          ..setValues(-0.4, 0.8, 0.6)
+          ..normalize();
+        _scene.lighting
+          ..ambient = 0.7
+          ..diffuse = 0.4
+          ..hemiGround = 0xFFD8D4DC;
         final node = SceneNode(mesh: DiceBuilder.build(widget.diceSkin!), shadowRadius: 0.5, position: Vector3(0, 0.6, 0));
         _scene.root.add(node);
         _subject = node;
@@ -131,16 +216,20 @@ class _Preview3DState extends State<Preview3D> with SingleTickerProviderStateMix
     _t += dt;
     final s = _subject;
     if (s != null) {
-      final yaw = (widget.spin ? _t * 0.6 : math.sin(_t * 0.7) * 0.35) + _drag;
+      final yaw = (widget.spin ? _t * 0.6 : math.sin(_t * 0.7) * (widget.showcase ? 0.18 : 0.35)) +
+          (widget.showcase ? Preview3D._showcaseTurn[widget.characterId] ?? 0 : 0) +
+          _drag;
       if (widget.kind == PreviewKind.dice) {
         s.rotation = Quaternion.axisAngle(Vector3(0, 1, 0), yaw) * Quaternion.axisAngle(Vector3(1, 0, 1)..normalize(), 0.5);
         s.position.y = 0.6 + 0.08 * math.sin(_t * 2);
       } else {
         s.rotation = Quaternion.axisAngle(Vector3(0, 1, 0), yaw);
         final body = _bodyNode!;
-        final hop = math.max(0.0, math.sin(_t * 2.2));
-        body.position.y = kPedestalHeight + 0.08 * hop * hop;
-        final breathe = 1 + 0.03 * math.sin(_t * 3);
+        if (!widget.showcase) {
+          final hop = math.max(0.0, math.sin(_t * 2.2));
+          body.position.y = kPedestalHeight + 0.08 * hop * hop;
+        }
+        final breathe = 1 + (widget.showcase ? 0.012 : 0.03) * math.sin(_t * 3);
         body.scale.setValues(1 / math.sqrt(breathe), breathe, 1 / math.sqrt(breathe));
         final blink = (_t % 3.2) < 0.13;
         _eyes!.scale.y = blink ? 0.12 : 1;

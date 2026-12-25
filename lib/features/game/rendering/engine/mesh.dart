@@ -61,6 +61,30 @@ class Mesh {
   }
 }
 
+/// Convex primitive recorded while building, used by [MeshBuilder.carve].
+class MeshSolid {
+  MeshSolid(this._inverse, this._distance, this._firstTri, this._endTri, this.priority);
+
+  /// Draw priority the solid was added with.
+  final int priority;
+  final Matrix4 _inverse;
+
+  /// Signed inside/outside value in local space (negative = inside). Solids
+  /// are shrunk a touch so trimmed surfaces overlap instead of leaving gaps.
+  final double Function(double x, double y, double z) _distance;
+  final int _firstTri;
+  final int _endTri;
+
+  double _at(double x, double y, double z) {
+    final m = _inverse.storage;
+    return _distance(
+      m[0] * x + m[4] * y + m[8] * z + m[12],
+      m[1] * x + m[5] * y + m[9] * z + m[13],
+      m[2] * x + m[6] * y + m[10] * z + m[14],
+    );
+  }
+}
+
 /// Builds meshes from primitives. All primitives are added in the current
 /// local transform, so complex models (characters, trees) can be composed.
 class MeshBuilder {
@@ -70,6 +94,79 @@ class MeshBuilder {
   final List<int> _idx = [];
   final List<int> _prio = [];
   final List<Matrix4> _stack = [Matrix4.identity()];
+
+  /// Ellipsoids and cylinders added so far (see [carve]).
+  final List<MeshSolid> solids = [];
+
+  void _solid(int firstTri, double Function(double x, double y, double z) distance) =>
+      solids.add(MeshSolid(Matrix4.inverted(_m), distance, firstTri, _prio.length, priority));
+
+  /// Removes the parts of every triangle that lie inside another solid of
+  /// this builder (or of [others], shifted by [othersOffset]), splitting
+  /// triangles along the intersection. Call once, after adding everything.
+  /// [keep] maps a solid to the decals sunk into it that it must not trim.
+  void carve({
+    List<MeshSolid> others = const [],
+    Vector3? othersOffset,
+    Map<MeshSolid, List<MeshSolid>> keep = const {},
+  }) {
+    final off = othersOffset ?? Vector3.zero();
+    final srcIdx = List<int>.of(_idx), srcPrio = List<int>.of(_prio);
+    _idx.clear();
+    _prio.clear();
+
+    int split(int a, int b, double t) {
+      for (final list in [_pos, _nor]) {
+        for (var k = 0; k < 3; k++) {
+          list.add(list[a * 3 + k] + (list[b * 3 + k] - list[a * 3 + k]) * t);
+        }
+      }
+      _col.add(_col[a]);
+      return _col.length - 1;
+    }
+
+    List<List<int>> clip(List<List<int>> polys, MeshSolid s, Vector3 o) {
+      final next = <List<int>>[];
+      for (final poly in polys) {
+        final d = [for (final v in poly) s._at(_pos[v * 3] - o.x, _pos[v * 3 + 1] - o.y, _pos[v * 3 + 2] - o.z)];
+        if (d.every((v) => v >= 0)) {
+          next.add(poly);
+          continue;
+        }
+        if (d.every((v) => v < 0)) continue;
+        final kept = <int>[];
+        for (var i = 0; i < poly.length; i++) {
+          final j = (i + 1) % poly.length;
+          if (d[i] >= 0) kept.add(poly[i]);
+          if ((d[i] >= 0) != (d[j] >= 0)) kept.add(split(poly[i], poly[j], d[i] / (d[i] - d[j])));
+        }
+        if (kept.length >= 3) next.add(kept);
+      }
+      return next;
+    }
+
+    final zero = Vector3.zero();
+    for (var t = 0; t < srcPrio.length; t++) {
+      var polys = [srcIdx.sublist(t * 3, t * 3 + 3)];
+      for (final s in solids) {
+        if (t >= s._firstTri && t < s._endTri) continue;
+        if (keep[s]?.any((d) => t >= d._firstTri && t < d._endTri) ?? false) continue;
+        polys = clip(polys, s, zero);
+      }
+      for (final s in others) {
+        polys = clip(polys, s, off);
+      }
+      for (final poly in polys) {
+        for (var i = 1; i < poly.length - 1; i++) {
+          _idx
+            ..add(poly[0])
+            ..add(poly[i])
+            ..add(poly[i + 1]);
+          _prio.add(srcPrio[t]);
+        }
+      }
+    }
+  }
 
   /// Draw priority applied to triangles added from now on.
   int priority = 0;
@@ -220,6 +317,7 @@ class MeshBuilder {
   /// Ellipsoid centred at origin (smooth).
   void ellipsoid(double rx, double ry, double rz, int color,
       {int segments = 14, int rings = 10, double thetaMax = math.pi, int? bottomColor}) {
+    final firstTri = _prio.length;
     final base = vertexCount;
     for (var j = 0; j <= rings; j++) {
       final theta = thetaMax * j / rings; // 0 at top
@@ -246,6 +344,12 @@ class MeshBuilder {
         _triOriented(a, d, c);
       }
     }
+    if (thetaMax == math.pi) {
+      // Facets sag inside the true surface; shrink by that much so trimmed
+      // neighbours still meet them.
+      final inside = 0.99 * math.cos(math.pi / segments) * math.cos(math.pi / (2 * rings));
+      _solid(firstTri, (x, y, z) => math.sqrt(x * x / (rx * rx) + y * y / (ry * ry) + z * z / (rz * rz)) - inside);
+    }
   }
 
   void sphere(double r, int color, {int segments = 14, int rings = 10}) =>
@@ -254,6 +358,7 @@ class MeshBuilder {
   /// Cylinder / truncated cone along +Y from y=0 to y=h.
   void cylinder(double rBottom, double rTop, double h, int color,
       {int segments = 16, bool capTop = true, bool capBottom = false, int? capColor}) {
+    final firstTri = _prio.length;
     final base = vertexCount;
     final slope = (rBottom - rTop) / h;
     for (var i = 0; i <= segments; i++) {
@@ -270,6 +375,11 @@ class MeshBuilder {
     }
     if (capTop && rTop > 0) _cap(rTop, h, true, capColor ?? color, segments);
     if (capBottom && rBottom > 0) _cap(rBottom, 0, false, capColor ?? color, segments);
+    final sag = math.max(rBottom, rTop) * (1 - math.cos(math.pi / segments)) + 0.001;
+    _solid(firstTri, (x, y, z) {
+      final wall = math.sqrt(x * x + z * z) - (rBottom + (rTop - rBottom) * y / h);
+      return math.max(wall, math.max(-y, y - h)) + sag;
+    });
   }
 
   void _cap(double r, double y, bool up, int color, int segments) {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:vector_math/vector_math_64.dart';
 
 import '../../customization/domain/board_themes.dart';
@@ -46,16 +48,37 @@ class BoardBuilder {
     return 0xFF000000 | (ch(16) << 16) | (ch(8) << 8) | ch(0);
   }
 
+  /// Outline in the winding [MeshBuilder.prism] expects.
+  static List<Vector2> _roundedSquare(double half, double r) {
+    const steps = 7;
+    final c = half - r;
+    return [
+      for (final (cx, cz, start) in [(c, c, 0.5), (c, -c, 0.0), (-c, -c, -0.5), (-c, c, -1.0)])
+        for (var i = 0; i <= steps; i++)
+          Vector2(
+            cx + r * math.cos((start - 0.5 * i / steps) * math.pi),
+            cz + r * math.sin((start - 0.5 * i / steps) * math.pi),
+          ),
+    ];
+  }
+
   List<SceneNode> build({required int tileSegmentsHint}) {
     final nodes = <SceneNode>[];
 
     // ---- Slab and rim ---------------------------------------------------------
-    final slab = MeshBuilder();
-    slab.withTransform(trs(y: -0.42), () => slab.box(16.6, 0.36, 16.6, theme.slabRim, radius: 0.16));
-    slab.withTransform(trs(y: -0.2), () {
-      slab.box(15.9, 0.4, 15.9, _darken(theme.slab, 0.9), radius: 0.12, topColor: theme.slab);
-    });
-    nodes.add(SceneNode(name: 'slab', mesh: slab.build(), layer: RenderLayer.boardBase));
+    // Rounded plates stacked bottom-up; each is its own node so they are drawn
+    // in order.
+    void plate(String name, double half, double corner, double y, double h, int side, int top) {
+      final m = MeshBuilder();
+      m.withTransform(trs(y: y), () => m.prism(_roundedSquare(half, corner), h, side, topColor: top));
+      nodes.add(SceneNode(name: name, mesh: m.build(), layer: RenderLayer.boardBase));
+    }
+
+    final rim = theme.slabRim;
+    plate('rim', 8.5, 0.95, -0.6, 0.38, _darken(rim, 0.72), _darken(rim, 0.9));
+    plate('rimTop', 8.36, 0.85, -0.22, 0.05, rim, _lighten(rim, 0.14));
+    plate('slab', 8.02, 0.65, -0.17, 0.12, _darken(theme.slab, 0.8), _darken(theme.slab, 0.93));
+    plate('slabTop', 7.9, 0.58, -0.05, 0.05, _darken(theme.slab, 0.9), theme.slab);
 
     // ---- Tiles ------------------------------------------------------------------
     // Separate builders are drawn in this order (see Rasterizer.perNodeLayers).
@@ -116,7 +139,7 @@ class BoardBuilder {
       }
     }
 
-    // Central finishing structure: four coloured triangles and a golden dome.
+    // Central finishing structure: four coloured triangles and a golden crown.
     final home = MeshBuilder();
     const hgt = BoardHeights.homeTop;
     const e = 1.45;
@@ -135,12 +158,7 @@ class BoardBuilder {
       home.quad(a, b, bt, at, _darken(c.argb, 0.8), outward: outward);
     });
     final dome = MeshBuilder();
-    dome.withTransform(trs(y: hgt), () {
-      dome.ellipsoid(0.36, 0.3, 0.36, 0xFFF2C14E, segments: 16, rings: 8, thetaMax: 1.57);
-    });
-    dome.withTransform(trs(y: hgt + 0.3), () {
-      dome.prism(MeshBuilder.starOutline(0.16, 0.07), 0.05, 0xFFE0A030, topColor: 0xFFFFE08A);
-    });
+    dome.withTransform(trs(y: hgt), () => _crown(dome));
     for (final (name, b) in [
       ('yards', yards),
       ('pads', pads),
@@ -150,8 +168,41 @@ class BoardBuilder {
       ('home', home),
       ('dome', dome),
     ]) {
-      nodes.add(SceneNode(name: name, mesh: b.build(), layer: RenderLayer.boardTiles));
+      nodes.add(
+        SceneNode(name: name, mesh: b.build(), layer: RenderLayer.boardTiles)
+          ..emissiveStrength = name == 'dome' ? 0.03 : 0,
+      );
     }
     return nodes;
+  }
+
+  /// Golden crown with jewelled points, readable from every side.
+  static void _crown(MeshBuilder m) {
+    const gold = 0xFFFFD63C, deep = 0xFFF5A50F, points = 8;
+    const low = 0.40, high = 0.54;
+    // Back-to-front order inside the crown comes from depth sorting: inner
+    // walls face the axis, outer walls face out, and culling picks the visible.
+    Vector3 at(double turn, double r, double y) {
+      final a = turn / points * 2 * math.pi;
+      return Vector3(math.cos(a) * r, y, math.sin(a) * r);
+    }
+
+    for (var i = 0; i < points; i++) {
+      final a = at(i - 0.5, low, 0), b = at(i + 0.5, low, 0);
+      final c = at(i + 0.5, low + 0.06, 0.24), d = at(i - 0.5, low + 0.06, 0.24);
+      final tip = at(i + 0.0, high, 0.62);
+      final out = at(i + 0.0, 1, 0);
+      m.quad(a, b, c, d, deep, outward: out);
+      m.triangle(d, c, tip, gold, outward: out);
+      m.quad(a, b, c, d, 0xFFD98F14, outward: -out);
+      m.triangle(d, c, tip, 0xFFF2B428, outward: -out);
+      m.withTransform(Matrix4.translation(tip), () => m.sphere(0.07, 0xFFFFE27A, segments: 8, rings: 5));
+      final gem = at(i + 0.0, low + 0.045, 0.13);
+      m.withPriority(3, () {
+        m.withTransform(Matrix4.translation(gem), () {
+          m.sphere(0.055, i.isEven ? 0xFFE3242B : 0xFF1470EC, segments: 8, rings: 5);
+        });
+      });
+    }
   }
 }

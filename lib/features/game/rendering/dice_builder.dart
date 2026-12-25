@@ -11,10 +11,15 @@ class DiceBuilder {
   static Mesh build(DiceSkin skin, {double size = 1}) {
     final m = MeshBuilder();
     final h = size / 2;
-    m.box(size, size, size, skin.body, radius: size * 0.16, bottom: true);
+    m.box(size, size, size, skin.body, radius: size * 0.17, bottom: true);
 
-    const pipR = 0.085;
-    const o = 0.25; // pip offset from face centre
+    // Pips are flat discs just above the face. They must win the painter's
+    // depth sort against the face's large triangles, hence the high priority;
+    // discs share the face normal, so hidden faces still cull completely.
+    const pipR = 0.09;
+    const pipPriority = 10;
+    final rim = _darken(skin.pip, 0.72);
+    const o = 0.235; // pip offset from face centre; pips stay on the flat part
     final layouts = <int, List<(double, double)>>{
       1: [(0, 0)],
       2: [(-o, -o), (o, o)],
@@ -26,13 +31,20 @@ class DiceBuilder {
     final faces = _faceRotations;
     faces.forEach((value, rot) {
       for (final (u, v) in layouts[value]!) {
-        final local = rot.clone()..translateByDouble(u * size, h * 0.995, v * size, 1);
+        final local = rot.clone()..translateByDouble(u * size, h * 1.004, v * size, 1);
         m.withTransform(local, () {
-          m.ellipsoid(pipR * size, 0.022 * size, pipR * size, skin.pip, segments: 10, rings: 4, thetaMax: math.pi / 2);
+          m.withPriority(pipPriority, () {
+            m.disc(pipR * (value == 1 ? 1.35 : 1) * size, skin.pip, rimColor: rim, segments: 18);
+          });
         });
       }
     });
     return m.build();
+  }
+
+  static int _darken(int argb, double f) {
+    int ch(int shift) => (((argb >> shift) & 0xFF) * f).round();
+    return 0xFF000000 | (ch(16) << 16) | (ch(8) << 8) | ch(0);
   }
 
   /// Rotation taking the local +Y face to each value's face. The mesh, the

@@ -23,7 +23,7 @@ void main() {
       r.render(ui.Canvas(rec), const ui.Size(600, 600), scene, cam);
       final img = await rec.endRecording().toImage(600, 600);
       final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('build/snapshots/closeup.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      (File('build/snapshots/closeup.png')..createSync(recursive: true)).writeAsBytesSync(bytes!.buffer.asUint8List());
     });
   });
 }

@@ -56,8 +56,18 @@ class EnvironmentBuilder {
       final p = _randomOutside(rnd, clearHalfSize + 0.6, 19);
       _placeDecor(decor, rnd, p.x, p.y, i);
     }
+    // Big landmark trees off every corner, so any seat's view is framed.
+    if (theme.kind == EnvironmentKind.garden || theme.kind == EnvironmentKind.jungle) {
+      for (final (x, z) in const [(-11.4, -11.0), (11.4, -11.0), (11.4, 11.0), (-11.4, 11.0)]) {
+        decor.withTransform(trs(x: x, y: -0.6, z: z, sx: 1.9, sy: 1.9, sz: 1.9), () => _roundTree(decor, rnd, 0xFF62B82A));
+        for (final (dx, dz) in const [(1.7, 0.9), (-1.2, 1.4), (0.4, -1.6)]) {
+          decor.withTransform(trs(x: x + dx, y: -0.55, z: z + dz), () => _bush(decor, 0xFF55AE2A));
+          _placeSmall(decor, rnd, x + dx * 1.3, z + dz * 1.4);
+        }
+      }
+    }
     // Small items closer to the board edge (flowers, pebbles).
-    for (var i = 0; i < (40 * density).round(); i++) {
+    for (var i = 0; i < (70 * density).round(); i++) {
       final p = _randomOutside(rnd, clearHalfSize, 12.5);
       _placeSmall(decor, rnd, p.x, p.y);
     }
@@ -103,7 +113,7 @@ class EnvironmentBuilder {
   }
 
   void _fence(MeshBuilder m) {
-    const wood = 0xFFB98A5A;
+    const wood = 0xFFCF8A3C;
     const e = 9.6;
     for (final side in [0, 1, 2, 3]) {
       for (var i = -4; i <= 4; i++) {
@@ -116,9 +126,9 @@ class EnvironmentBuilder {
           _ => (-e, t, math.pi / 2),
         };
         m.withTransform(trs(x: x, y: -0.6, z: z, ry: ry), () {
-          m.withTransform(trs(x: -0.8), () => m.box(0.12, 1.2, 0.12, wood, radius: 0.03));
-          m.withTransform(trs(y: 0.25), () => m.box(1.8, 0.1, 0.06, _shade(wood, 1.08)));
-          m.withTransform(trs(y: 0.0), () => m.box(1.8, 0.1, 0.06, _shade(wood, 1.08)));
+          m.withTransform(trs(x: -0.8), () => m.box(0.24, 1.5, 0.24, wood, radius: 0.06, topColor: 0xFFEDB468));
+          m.withTransform(trs(y: 0.42), () => m.box(1.8, 0.17, 0.1, _shade(wood, 1.08)));
+          m.withTransform(trs(y: 0.08), () => m.box(1.8, 0.17, 0.1, _shade(wood, 1.08)));
         });
       }
     }
@@ -131,14 +141,14 @@ class EnvironmentBuilder {
         case EnvironmentKind.jungle:
           const petals = [0xFFFF7FA7, 0xFFFFD84D, 0xFFFFFFFF, 0xFFB58CFF, 0xFFFF9A4D];
           final c = petals[rnd.nextInt(petals.length)];
-          m.cylinder(0.025, 0.02, 0.28, 0xFF4E8E3A, segments: 4, capTop: false);
+          m.cylinder(0.035, 0.03, 0.28, 0xFF4E8E3A, segments: 4, capTop: false);
           for (var i = 0; i < 5; i++) {
             final a = i / 5 * 2 * math.pi;
-            m.withTransform(trs(x: math.cos(a) * 0.08, y: 0.29, z: math.sin(a) * 0.08), () {
-              m.ellipsoid(0.07, 0.025, 0.07, c, segments: 5, rings: 3);
+            m.withTransform(trs(x: math.cos(a) * 0.14, y: 0.29, z: math.sin(a) * 0.14), () {
+              m.ellipsoid(0.12, 0.04, 0.12, c, segments: 6, rings: 3);
             });
           }
-          m.withTransform(trs(y: 0.3), () => m.sphere(0.04, 0xFFFFC83D, segments: 5, rings: 3));
+          m.withTransform(trs(y: 0.32), () => m.sphere(0.075, 0xFFFFC83D, segments: 5, rings: 3));
         case EnvironmentKind.snow:
           m.ellipsoid(0.25, 0.12, 0.2, 0xFFFFFFFF, segments: 7, rings: 4, thetaMax: math.pi / 2);
         case EnvironmentKind.desert:
@@ -157,15 +167,15 @@ class EnvironmentBuilder {
         case EnvironmentKind.garden:
           switch (i % 6) {
             case 0 || 1:
-              _roundTree(m, rnd, 0xFF5DAE47);
+              _roundTree(m, rnd, 0xFF62B82A);
             case 2:
-              _pine(m, 0xFF3F8A4A, snow: false);
+              _pine(m, 0xFF2F9A3E, snow: false);
             case 3:
               _rock(m, rnd, 0xFFA3A8AE);
             case 4:
               _mushroom(m);
             default:
-              _bush(m, 0xFF4FA040);
+              _bush(m, 0xFF55AE2A);
           }
         case EnvironmentKind.snow:
           switch (i % 5) {
@@ -218,10 +228,19 @@ class EnvironmentBuilder {
   // ---- Props ---------------------------------------------------------------
 
   void _roundTree(MeshBuilder m, math.Random rnd, int leaf, {int trunk = 0xFF8A5A33}) {
-    m.cylinder(0.16, 0.12, 1.2, trunk, segments: 7);
-    m.withTransform(trs(y: 1.5), () => m.sphere(0.75, leaf, segments: 10, rings: 7));
-    m.withTransform(trs(x: 0.4, y: 1.25, z: 0.2), () => m.sphere(0.45, _shade(leaf, 0.92), segments: 8, rings: 6));
-    m.withTransform(trs(x: -0.35, y: 1.3, z: -0.15), () => m.sphere(0.5, _shade(leaf, 1.06), segments: 8, rings: 6));
+    m.cylinder(0.2, 0.13, 1.2, trunk, segments: 9);
+    // Overlapping leaf clumps, lighter toward the top.
+    for (final (x, y, z, r, shade) in const [
+      (0.0, 1.45, 0.0, 0.72, 0.94),
+      (0.52, 1.2, 0.18, 0.46, 0.86),
+      (-0.5, 1.22, 0.12, 0.48, 0.9),
+      (0.08, 1.18, 0.5, 0.44, 0.96),
+      (-0.05, 1.2, -0.5, 0.44, 0.88),
+      (-0.22, 1.86, 0.1, 0.46, 1.14),
+      (0.3, 1.74, 0.16, 0.42, 1.06),
+    ]) {
+      m.withTransform(trs(x: x, y: y, z: z), () => m.sphere(r, _shade(leaf, shade), segments: 12, rings: 8));
+    }
   }
 
   void _pine(MeshBuilder m, int leaf, {required bool snow}) {

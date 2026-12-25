@@ -56,7 +56,7 @@ class CharacterCatalog {
     CharacterSpec(
       id: 'bear',
       name: 'Bear',
-      body: 0xFF9A6438,
+      body: 0xFF96552A,
       belly: 0xFFE2B98A,
       accent: 0xFF5A3418,
       ears: EarStyle.round,
@@ -75,7 +75,7 @@ class CharacterCatalog {
     CharacterSpec(
       id: 'fox',
       name: 'Fox',
-      body: 0xFFE9772E,
+      body: 0xFFF07018,
       belly: 0xFFFFF4E6,
       limbs: 0xFF4A2E22,
       accent: 0xFF2B2B2B,
@@ -86,9 +86,9 @@ class CharacterCatalog {
     CharacterSpec(
       id: 'lion',
       name: 'Lion',
-      body: 0xFFE9B54F,
-      belly: 0xFFF8E2AE,
-      accent: 0xFFA85A1E,
+      body: 0xFFFFBE2E,
+      belly: 0xFFFFE9A6,
+      accent: 0xFF9A4A14,
       ears: EarStyle.round,
       snout: SnoutStyle.muzzle,
       extras: {CharacterExtra.mane},
@@ -96,7 +96,7 @@ class CharacterCatalog {
     CharacterSpec(
       id: 'tiger',
       name: 'Tiger',
-      body: 0xFFF08A24,
+      body: 0xFFFF8A14,
       belly: 0xFFFFF3E3,
       accent: 0xFF2B2420,
       ears: EarStyle.round,
@@ -106,9 +106,9 @@ class CharacterCatalog {
     CharacterSpec(
       id: 'crocodile',
       name: 'Crocodile',
-      body: 0xFF5FA845,
+      body: 0xFF43A62B,
       belly: 0xFFD6E6A2,
-      accent: 0xFF3E7A2C,
+      accent: 0xFF2B7A1C,
       ears: EarStyle.none,
       snout: SnoutStyle.croc,
       extras: {CharacterExtra.scales},
@@ -137,7 +137,7 @@ class CharacterCatalog {
     CharacterSpec(
       id: 'monkey',
       name: 'Monkey',
-      body: 0xFF8A5530,
+      body: 0xFF8A4A22,
       belly: 0xFFF1CFA5,
       accent: 0xFFF1CFA5,
       ears: EarStyle.side,
@@ -158,9 +158,9 @@ class CharacterCatalog {
     CharacterSpec(
       id: 'dinosaur',
       name: 'Dinosaur',
-      body: 0xFF7CC576,
-      belly: 0xFFF3EDB0,
-      accent: 0xFFF2A33C,
+      body: 0xFF35A83C,
+      belly: 0xFFFBE46A,
+      accent: 0xFFFF9320,
       ears: EarStyle.none,
       snout: SnoutStyle.dino,
       extras: {CharacterExtra.spikes},

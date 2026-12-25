@@ -65,6 +65,7 @@ flutter:
 
   assets:
     - assets/audio/
+    - assets/images/
 
   fonts:
     - family: Nunito
