@@ -1,0 +1,124 @@
+// Renders menu screens to PNGs in build/snapshots/ for visual comparison
+// with the design mockups. Run: flutter test test/visual/screens_snapshot_test.dart
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ludo_3d/app/app.dart';
+import 'package:ludo_3d/app/widgets.dart';
+import 'package:ludo_3d/core/audio/audio_service.dart';
+import 'package:ludo_3d/core/settings/app_settings.dart';
+import 'package:ludo_3d/features/customization/presentation/customize_screen.dart';
+import 'package:ludo_3d/features/game/application/match_config.dart';
+import 'package:ludo_3d/features/game/domain/models/game_state.dart';
+import 'package:ludo_3d/features/game/domain/models/player_color.dart';
+import 'package:ludo_3d/features/game/domain/rules/ludo_rules.dart';
+import 'package:ludo_3d/features/game/presentation/game_screen.dart';
+import 'package:ludo_3d/features/game/presentation/match_setup_screen.dart';
+import 'package:ludo_3d/features/home/presentation/home_screen.dart';
+import 'package:ludo_3d/features/home/presentation/mode_select_screen.dart';
+import 'package:ludo_3d/features/leaderboard/presentation/leaderboard_screen.dart';
+import 'package:ludo_3d/features/profile/presentation/profile_screen.dart';
+import 'package:ludo_3d/features/settings/presentation/settings_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _loadFonts() async {
+  final nunito = FontLoader('Nunito')..addFont(rootBundle.load('assets/fonts/Nunito.ttf'));
+  await nunito.load();
+  final root = Platform.environment['FLUTTER_ROOT'] ?? '';
+  final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  if (icons.existsSync()) {
+    final l = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+    await l.load();
+  }
+}
+
+void main() {
+  final screens = <String, Widget Function()>{
+    'home': () => const HomeScreen(),
+    'mode_select': () => const ModeSelectScreen(),
+    'customize': () => const CustomizeScreen(initialTab: 0),
+    'customize_boards': () => const CustomizeScreen(initialTab: 1),
+    'match_setup': () => const MatchSetupScreen(mode: MatchMode.vsComputer),
+    'game': () => GameScreen(
+          config: MatchConfig(
+            mode: MatchMode.vsComputer,
+            rules: LudoRules.classic,
+            seats: const [
+              PlayerSeat(color: PlayerColor.red, name: 'Player', controller: SeatController.human, characterId: 'rabbit'),
+              PlayerSeat(color: PlayerColor.green, name: 'Panda AI', controller: SeatController.ai, characterId: 'panda'),
+              PlayerSeat(color: PlayerColor.yellow, name: 'Fox AI', controller: SeatController.ai, characterId: 'fox'),
+              PlayerSeat(color: PlayerColor.blue, name: 'Lion AI', controller: SeatController.ai, characterId: 'lion'),
+            ],
+          ),
+        ),
+  };
+  screens['settings'] = () => const SettingsScreen();
+  screens['settings_ipad'] = () => const SettingsScreen();
+  screens['customize_dino'] = () => const CustomizeScreen();
+  screens['customize_dice'] = () => const CustomizeScreen(initialTab: 2);
+  screens['customize_ipad'] = () => const CustomizeScreen();
+  screens['customize_boards_ipad'] = () => const CustomizeScreen(initialTab: 1);
+  screens['customize_dice_ipad'] = () => const CustomizeScreen(initialTab: 2);
+  for (final suffix in ['', '_ipad']) {
+    screens['leaderboard$suffix'] = () => const LeaderboardScreen();
+    screens['leaderboard_records$suffix'] = () => const LeaderboardScreen();
+    screens['profile$suffix'] = () => const ProfileScreen();
+  }
+  screens['game_ipad'] = screens['game']!;
+  screens['home_ipad'] = () => const HomeScreen();
+  screens['pass_play'] = () => const MatchSetupScreen(mode: MatchMode.passAndPlay);
+  screens['match_setup_ipad'] = () => const MatchSetupScreen(mode: MatchMode.vsComputer);
+  screens['pass_play_ipad'] = () => const MatchSetupScreen(mode: MatchMode.passAndPlay);
+  for (final e in screens.entries) {
+    testWidgets('snapshot ${e.key}', (tester) async {
+      final ipad = e.key.endsWith('_ipad');
+      tester.view.physicalSize = ipad ? const Size(2064, 2752) : const Size(1170, 2532);
+      tester.view.devicePixelRatio = ipad ? 2 : 3;
+      tester.view.padding = ipad ? const FakeViewPadding(top: 48, bottom: 40) : const FakeViewPadding(top: 141, bottom: 102);
+      addTearDown(tester.view.reset);
+      await tester.runAsync(_loadFonts);
+      CharacterPortraits.clearCache();
+      SharedPreferences.setMockInitialValues({
+        if (e.key.contains('records'))
+          'stats.v1': '{"games":24,"wins":11,"captures":63,"sixes":140,"tokensHome":71}',
+        if (e.key == 'customize_dino') 'settings.v1': '{"characterId":"dinosaur"}',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final key = GlobalKey();
+      await tester.pumpWidget(RepaintBoundary(
+        key: key,
+        child: ProviderScope(
+          overrides: [
+            localStoreProvider.overrideWithValue(LocalStore(prefs)),
+            audioServiceProvider.overrideWithValue(AudioService(enabled: false)),
+          ],
+          child: HoppyLudoApp(home: e.value()),
+        ),
+      ));
+      // Let async portraits / images resolve.
+      for (var i = 0; i < (e.key.startsWith('game') ? 40 : 6); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      for (final el in find.byType(Image).evaluate()) {
+        await tester.runAsync(() => precacheImage((el.widget as Image).image, el));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.runAsync(() async {
+        final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final img = await boundary.toImage(pixelRatio: 2);
+        final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+        File('build/snapshots/screen_${e.key}.png')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 16));
+    });
+  }
+}
