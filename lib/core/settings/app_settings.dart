@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,6 +26,7 @@ class AppSettings {
     this.passPlayPrivacy = false,
     this.autoMoveSingleOption = true,
     this.analyticsOptIn = false,
+    this.themeMode = ThemeMode.system,
   });
 
   final double musicVolume;
@@ -47,6 +49,9 @@ class AppSettings {
   final bool autoMoveSingleOption;
   final bool analyticsOptIn;
 
+  /// Light, dark, or follow the phone.
+  final ThemeMode themeMode;
+
   LudoRules get rules => LudoRules.forPreset(rulesPreset, custom: customRules);
 
   AppSettings copyWith({
@@ -66,6 +71,7 @@ class AppSettings {
     bool? passPlayPrivacy,
     bool? autoMoveSingleOption,
     bool? analyticsOptIn,
+    ThemeMode? themeMode,
   }) =>
       AppSettings(
         musicVolume: musicVolume ?? this.musicVolume,
@@ -84,6 +90,7 @@ class AppSettings {
         passPlayPrivacy: passPlayPrivacy ?? this.passPlayPrivacy,
         autoMoveSingleOption: autoMoveSingleOption ?? this.autoMoveSingleOption,
         analyticsOptIn: analyticsOptIn ?? this.analyticsOptIn,
+        themeMode: themeMode ?? this.themeMode,
       );
 
   Map<String, dynamic> toJson() => {
@@ -103,6 +110,7 @@ class AppSettings {
         'passPlayHandover': passPlayPrivacy,
         'autoMoveSingleOption': autoMoveSingleOption,
         'analyticsOptIn': analyticsOptIn,
+        'themeMode': themeMode.name,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -129,6 +137,7 @@ class AppSettings {
       passPlayPrivacy: pick('passPlayHandover', d.passPlayPrivacy),
       autoMoveSingleOption: pick('autoMoveSingleOption', d.autoMoveSingleOption),
       analyticsOptIn: pick('analyticsOptIn', d.analyticsOptIn),
+      themeMode: ThemeMode.values.asNameMap()[j['themeMode']] ?? d.themeMode,
     );
   }
 }
@@ -155,13 +164,16 @@ class PlayerStats {
   Map<String, dynamic> toJson() =>
       {'games': games, 'wins': wins, 'captures': captures, 'sixes': sixes, 'tokensHome': tokensHome};
 
-  factory PlayerStats.fromJson(Map<String, dynamic> j) => PlayerStats(
-        games: j['games'] as int? ?? 0,
-        wins: j['wins'] as int? ?? 0,
-        captures: j['captures'] as int? ?? 0,
-        sixes: j['sixes'] as int? ?? 0,
-        tokensHome: j['tokensHome'] as int? ?? 0,
+  factory PlayerStats.fromJson(Map<String, dynamic> j) {
+    int count(String k) => j[k] is num ? (j[k] as num).toInt() : 0;
+    return PlayerStats(
+        games: count('games'),
+        wins: count('wins'),
+        captures: count('captures'),
+        sixes: count('sixes'),
+        tokensHome: count('tokensHome'),
       );
+  }
 }
 
 /// Thin persistence layer over SharedPreferences.

@@ -21,6 +21,13 @@ abstract final class LanConfig {
   static const botTakeoverAfter = Duration(seconds: 8);
   static const reconnectWindow = Duration(seconds: 40);
   static const maxPlayers = 4;
+
+  /// Limits for untrusted peers on the same network.
+  static const maxPending = 16;
+  static const helloTimeout = Duration(seconds: 10);
+  static const maxRooms = 32;
+  static const maxRoomName = 40;
+  static const maxEmote = 40;
 }
 
 String encodeMessage(String type, [Map<String, dynamic> body = const {}]) =>

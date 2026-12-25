@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tone.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
 import '../../../core/settings/app_settings.dart';
@@ -128,7 +129,7 @@ class _LanScreenState extends ConsumerState<LanScreen> {
                           _scanner.available
                               ? 'Looking for rooms on this network… If none appear, type the host\'s address below.'
                               : 'This phone can\'t search the network. Type the host\'s address below.',
-                          style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w600),
+                          style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w600),
                         ),
                       ),
                     ]),
@@ -142,7 +143,7 @@ class _LanScreenState extends ConsumerState<LanScreen> {
                         semanticLabel: 'Join ${r.roomName}',
                         onTap: r.open && !_busy ? () => _join(r.address) : null,
                         child: Row(children: [
-                          const Icon(Icons.meeting_room_rounded, size: 30, color: AppColors.leaf),
+                          Icon(Icons.meeting_room_rounded, size: 30, color: toneInk(AppColors.leaf)),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -151,12 +152,12 @@ class _LanScreenState extends ConsumerState<LanScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                               Text('${r.players}/4 players · ${r.address.display}',
-                                  style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w700)),
+                                  style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w700)),
                             ]),
                           ),
                           Text(r.open ? 'JOIN' : 'PLAYING',
                               style: TextStyle(
-                                  fontWeight: FontWeight.w900, color: r.open ? AppColors.leaf : AppColors.inkSoft)),
+                                  fontWeight: FontWeight.w900, color: toneInk(r.open ? AppColors.leaf : AppColors.inkSoft))),
                         ]),
                       ),
                     ),
@@ -172,12 +173,12 @@ class _LanScreenState extends ConsumerState<LanScreen> {
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.:]'))],
                   textInputAction: TextInputAction.go,
                   onSubmitted: (_) => _joinTyped(),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Host address',
                     hintText: '192.168.1.23',
                     border: OutlineInputBorder(),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: toneSurface(Colors.white),
                   ),
                 ),
               ),
@@ -186,7 +187,7 @@ class _LanScreenState extends ConsumerState<LanScreen> {
                 height: 56,
                 child: FilledButton(
                   onPressed: _busy ? null : _joinTyped,
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.leaf),
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.leaf, foregroundColor: Colors.white),
                   child: const Text('JOIN', style: TextStyle(fontWeight: FontWeight.w900)),
                 ),
               ),
@@ -209,7 +210,7 @@ class _LanScreenState extends ConsumerState<LanScreen> {
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text('• $t', style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w600)),
+                child: Text('• $t', style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w600)),
               ),
           ],
         ),
@@ -228,13 +229,13 @@ class _InfoCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: warning ? const Color(0xFFFFE3DF) : const Color(0xFFE3F0FB),
+          color: toneSurface(warning ? const Color(0xFFFFE3DF) : const Color(0xFFE3F0FB)),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: warning ? const Color(0xFFB3261E) : const Color(0xFF1F5FA8)),
+          Icon(icon, color: toneInk(warning ? const Color(0xFFB3261E) : const Color(0xFF1F5FA8))),
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink))),
+          Expanded(child: Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: toneInk(AppColors.ink)))),
         ]),
       );
 }

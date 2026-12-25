@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'tone.dart';
+
 /// Brand palette for Hoppy Ludo 3D.
 class AppColors {
   static const ink = Color(0xFF1F2430);
@@ -13,25 +15,33 @@ class AppColors {
   static const line = Color(0xFFD5DECF);
 }
 
-ThemeData buildAppTheme() {
+/// Light by default; [dark] gives the same theme in night colours.
+ThemeData buildAppTheme({bool dark = false}) {
+  final ink = inkFor(AppColors.ink, dark: dark);
+  final meadow = surfaceFor(AppColors.meadow, dark: dark);
   final base = ThemeData(
     useMaterial3: true,
     fontFamily: 'Nunito',
-    colorScheme: ColorScheme.fromSeed(seedColor: AppColors.leaf, primary: AppColors.leaf, surface: AppColors.meadow),
-    scaffoldBackgroundColor: AppColors.meadow,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.leaf,
+      brightness: dark ? Brightness.dark : Brightness.light,
+      primary: inkFor(AppColors.leaf, dark: dark),
+      surface: meadow,
+    ),
+    scaffoldBackgroundColor: meadow,
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(bodyColor: AppColors.ink, displayColor: AppColors.ink).copyWith(
-          headlineMedium: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.ink, fontSize: 26),
-          titleLarge: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink, fontSize: 20),
-          titleMedium: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink, fontSize: 16),
+    textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink).copyWith(
+          headlineMedium: TextStyle(fontWeight: FontWeight.w900, color: ink, fontSize: 26),
+          titleLarge: TextStyle(fontWeight: FontWeight.w800, color: ink, fontSize: 20),
+          titleMedium: TextStyle(fontWeight: FontWeight.w800, color: ink, fontSize: 16),
         ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
-      foregroundColor: AppColors.ink,
-      titleTextStyle: TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w900, fontSize: 22, color: AppColors.ink),
+      foregroundColor: ink,
+      titleTextStyle: TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w900, fontSize: 22, color: ink),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -43,8 +53,8 @@ ThemeData buildAppTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(64, 48),
-        foregroundColor: AppColors.ink,
-        side: const BorderSide(color: AppColors.ink, width: 2),
+        foregroundColor: ink,
+        side: BorderSide(color: ink, width: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w800, fontSize: 15),
       ),
@@ -57,8 +67,10 @@ ThemeData buildAppTheme() {
         minimumSize: const Size(44, 44),
       ),
     ),
+    // Read on every build, so an open sheet follows a theme switch.
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: meadow, modalBackgroundColor: meadow),
     cardTheme: CardThemeData(
-      color: AppColors.card,
+      color: surfaceFor(AppColors.card, dark: dark),
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

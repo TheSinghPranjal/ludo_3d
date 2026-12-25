@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/tone.dart';
 import '../../game/application/match_config.dart';
 import '../../game/presentation/match_setup_screen.dart';
 import '../../multiplayer/presentation/lan_screen.dart';
@@ -26,9 +27,9 @@ class ModeSelectScreen extends StatelessWidget {
     final pad = MediaQuery.paddingOf(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: isDarkTone ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: const Color(0xFF7CC23A),
+        backgroundColor: toneBackdrop(const Color(0xFF7CC23A)),
         body: LayoutBuilder(
           builder: (context, box) {
             final w = box.maxWidth, h = box.maxHeight;
@@ -47,6 +48,8 @@ class ModeSelectScreen extends StatelessWidget {
                 Positioned.fill(
                   child: Image.asset(
                     _bgAsset,
+                    color: toneImageTint,
+                    colorBlendMode: BlendMode.srcATop,
                     fit: BoxFit.cover,
                     alignment: Alignment.topCenter,
                     filterQuality: FilterQuality.medium,
@@ -173,7 +176,7 @@ class _ModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(30 * k);
-    const ink = Color(0xFF1C2333);
+    final ink = toneInk(const Color(0xFF1C2333));
     return Pressable(
       onTap: onTap,
       semanticLabel: title,
@@ -181,8 +184,12 @@ class _ModeCard extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           borderRadius: r,
-          gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: colors),
-          border: Border.all(color: Colors.white, width: 3),
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: toneSurfaces(colors),
+          ),
+          border: Border.all(color: toneRim(Colors.white), width: 3),
           boxShadow: [
             BoxShadow(color: edge, offset: const Offset(0, 7)),
             BoxShadow(color: Colors.black.withValues(alpha: 0.25), offset: const Offset(0, 12), blurRadius: 14),
@@ -215,7 +222,7 @@ class _ModeCard extends StatelessWidget {
                           fontSize: 25 * k,
                           color: ink,
                           height: 1.15,
-                          shadows: const [Shadow(color: Colors.white, offset: Offset(0, 1.5))],
+                          shadows: [Shadow(color: toneSurface(Colors.white), offset: Offset(0, 1.5))],
                         ),
                       ),
                     ),

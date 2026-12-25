@@ -16,6 +16,8 @@
 | End-to-end on iOS Simulator (Impeller): menus → match → 7 rolls (3D dice + HUD), 5 token taps on the 3D board | `integration_test/app_flow_test.dart` |
 | Renderer CPU cost per frame (debug JIT, Mac): low 5 ms, medium 8 ms, high 12 ms | `test/visual/frame_cost_test.dart` |
 | Android debug APK builds | `flutter build apk --debug` |
+| Android release bundle, signed with the upload key from `android/key.properties` | `flutter build appbundle --release --obfuscate --split-debug-info=symbols/<version>` (keep `symbols/` to read crash reports) |
+| Light, dark and system appearance, switched live on every screen and in a match | `test/widget/dark_mode_test.dart` |
 | iOS builds (no codesign) | `flutter build ios --no-codesign --debug` |
 
 ## Implemented, not yet verified on physical hardware
@@ -28,5 +30,5 @@
 
 * Internet multiplayer (left out on purpose; Wi-Fi Play only – see `docs/WIFI.md`).
 * GLB character packs (procedural characters ship today).
-* Localisation beyond English, app icon, release signing, analytics backend.
+* Localisation beyond English, analytics backend, iOS app icon (still the Flutter default).
 * 5/6-player boards (geometry interface supports them; no layout built).

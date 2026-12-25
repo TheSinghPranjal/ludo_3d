@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/tone.dart';
 import '../../../../app/widgets.dart';
 import '../../../../core/audio/audio_service.dart';
 import 'award_art.dart';
@@ -494,10 +495,14 @@ class ModeCard extends StatelessWidget {
         height: h,
         decoration: BoxDecoration(
           borderRadius: r,
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 2.5),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: toneSurfaces(colors),
+          ),
+          border: Border.all(color: toneRim(Colors.white.withValues(alpha: 0.9)), width: 2.5),
           boxShadow: [
-            BoxShadow(color: edge, offset: const Offset(0, 5)),
+            BoxShadow(color: toneSurface(edge), offset: const Offset(0, 5)),
             BoxShadow(color: Colors.black.withValues(alpha: 0.22), offset: const Offset(0, 9), blurRadius: 10),
           ],
         ),
@@ -529,14 +534,14 @@ class ModeCard extends StatelessWidget {
                   right: h * 0.08,
                   top: h * 0.1,
                   height: h * 0.32,
-                  child: line(title, h * (roomy ? 0.265 : 0.225), FontWeight.w900, const Color(0xFF141B33)),
+                  child: line(title, h * (roomy ? 0.265 : 0.225), FontWeight.w900, toneInk(const Color(0xFF141B33))),
                 ),
                 Positioned(
                   left: textLeft,
                   right: artRight + artW + h * 0.03,
                   top: h * 0.43,
                   height: h * 0.42,
-                  child: line(subtitle, h * (roomy ? 0.165 : 0.135), FontWeight.w700, const Color(0xFF2B3142)),
+                  child: line(subtitle, h * (roomy ? 0.165 : 0.135), FontWeight.w700, toneInk(const Color(0xFF2B3142))),
                 ),
               ],
             );
@@ -963,7 +968,7 @@ class SignPanelPage extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: const Color(0xFF6DB83F),
+        backgroundColor: toneBackdrop(const Color(0xFF6DB83F)),
         body: Stack(
           children: [
             Positioned.fill(
@@ -972,6 +977,8 @@ class SignPanelPage extends StatelessWidget {
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
                 filterQuality: FilterQuality.medium,
+                color: toneImageTint,
+                colorBlendMode: BlendMode.srcATop,
               ),
             ),
             Positioned.fill(
@@ -988,14 +995,18 @@ class SignPanelPage extends StatelessWidget {
                       margin: EdgeInsets.only(bottom: math.max(pad.bottom, wide ? 24 * s : 10 * k)),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.all(radius),
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0xF2B9DAFB), Color(0xF2D3E8F8), Color(0xF2BFDDF8)],
+                          colors: [
+                            toneSurface(const Color(0xF2B9DAFB)),
+                            toneSurface(const Color(0xF2D3E8F8)),
+                            toneSurface(const Color(0xF2BFDDF8)),
+                          ],
                         ),
-                        border: Border.all(color: Colors.white, width: 3 * k),
+                        border: Border.all(color: toneRim(Colors.white), width: 3 * k),
                         boxShadow: [
-                          BoxShadow(color: const Color(0xFF6FA6DC), offset: Offset(0, 3 * k)),
+                          BoxShadow(color: toneSurface(const Color(0xFF6FA6DC)), offset: Offset(0, 3 * k)),
                           BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 14),
                         ],
                       ),
@@ -1062,13 +1073,17 @@ class SegmentedPill<T> extends StatelessWidget {
       padding: EdgeInsets.all(1.5 * k),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(h / 2),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFE2F7E4), Colors.white, Color(0xFFDDF5DF)],
+          colors: [
+            toneSurface(const Color(0xFFE2F7E4)),
+            toneSurface(Colors.white),
+            toneSurface(const Color(0xFFDDF5DF)),
+          ],
         ),
-        border: Border.all(color: const Color(0xFFB4DFC0), width: 2.5 * k),
-        boxShadow: [BoxShadow(color: const Color(0xFF8CC4A4), offset: Offset(0, 2 * k))],
+        border: Border.all(color: toneRim(const Color(0xFFB4DFC0)), width: 2.5 * k),
+        boxShadow: [BoxShadow(color: toneSurface(const Color(0xFF8CC4A4)), offset: Offset(0, 2 * k))],
       ),
       child: Row(
         children: [
@@ -1078,7 +1093,7 @@ class SegmentedPill<T> extends StatelessWidget {
               Container(
                 width: 1.2 * k,
                 margin: EdgeInsets.symmetric(vertical: h * 0.12),
-                color: i != current && i - 1 != current ? const Color(0xFFB4DFC0) : Colors.transparent,
+                color: i != current && i - 1 != current ? toneRim(const Color(0xFFB4DFC0)) : Colors.transparent,
               ),
             Expanded(
               child: Semantics(
@@ -1119,7 +1134,7 @@ class SegmentedPill<T> extends StatelessWidget {
                                     fontFamily: 'Nunito',
                                     fontWeight: FontWeight.w900,
                                     fontSize: font,
-                                    color: const Color(0xFF13801C),
+                                    color: toneInk(const Color(0xFF13801C)),
                                     height: 1.05,
                                   ),
                           ),
@@ -1140,15 +1155,19 @@ class SegmentedPill<T> extends StatelessWidget {
 /// Cream card with a thick white rim used on record and profile pages.
 BoxDecoration creamPanel(double k) => BoxDecoration(
   borderRadius: BorderRadius.circular(30 * k),
-  gradient: const LinearGradient(
+  gradient: LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFFFBE8CE), Color(0xFFFFF3E2), Color(0xFFFDEDD6)],
+    colors: [
+      toneSurface(const Color(0xFFFBE8CE)),
+      toneSurface(const Color(0xFFFFF3E2)),
+      toneSurface(const Color(0xFFFDEDD6)),
+    ],
     stops: [0, 0.3, 1],
   ),
-  border: Border.all(color: const Color(0xFFFFFCF4), width: 5 * k),
+  border: Border.all(color: toneRim(const Color(0xFFFFFCF4)), width: 5 * k),
   boxShadow: [
-    BoxShadow(color: const Color(0xFFC9A878), offset: Offset(0, 4 * k)),
+    BoxShadow(color: toneSurface(const Color(0xFFC9A878)), offset: Offset(0, 4 * k)),
     BoxShadow(color: Colors.black.withValues(alpha: 0.2), offset: Offset(0, 7 * k), blurRadius: 8 * k),
   ],
 );
@@ -1177,7 +1196,7 @@ class SignScrollPage extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: const Color(0xFF6DB83F),
+        backgroundColor: toneBackdrop(const Color(0xFF6DB83F)),
         body: Stack(
           children: [
             Positioned.fill(
@@ -1186,6 +1205,8 @@ class SignScrollPage extends StatelessWidget {
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
                 filterQuality: FilterQuality.medium,
+                color: toneImageTint,
+                colorBlendMode: BlendMode.srcATop,
               ),
             ),
             Positioned.fill(

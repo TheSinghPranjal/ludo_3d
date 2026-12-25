@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tone.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
 import '../../../core/settings/app_settings.dart';
@@ -97,6 +98,7 @@ class VictoryOverlay extends StatelessWidget {
     final winner = state.playerOf(state.winner!);
     final humanWon = winner.seat.isHuman;
     final title = humanWon ? '${winner.seat.name} wins!' : '${winner.seat.name} wins';
+    Color rowInk(int i) => i == 0 ? AppColors.ink : toneInk(AppColors.ink);
     final turns = state.history.isEmpty ? 0 : state.history.last.turn;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -128,12 +130,12 @@ class VictoryOverlay extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       constraints: const BoxConstraints(maxWidth: 420),
                       decoration: BoxDecoration(
-                        color: i == 0 ? AppColors.sun : Colors.white,
+                        color: i == 0 ? AppColors.sun : toneSurface(Colors.white),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
                         children: [
-                          Text(['1st', '2nd', '3rd', '4th'][i], style: const TextStyle(fontWeight: FontWeight.w900)),
+                          Text(['1st', '2nd', '3rd', '4th'][i], style: TextStyle(fontWeight: FontWeight.w900, color: rowInk(i))),
                           const SizedBox(width: 10),
                           CharacterAvatar(
                               characterId: standings[i].seat.characterId, color: Color(standings[i].color.argb), size: 32),
@@ -141,9 +143,9 @@ class VictoryOverlay extends StatelessWidget {
                           Expanded(
                               child: Text(standings[i].seat.name,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w800))),
+                                  style: TextStyle(fontWeight: FontWeight.w800, color: rowInk(i)))),
                           Text('${standings[i].finishedCount(finish)}/4 home · ${standings[i].captures} caps',
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: rowInk(i))),
                         ],
                       ),
                     ),
@@ -180,7 +182,6 @@ Future<GameMenuResult?> showGameMenu(BuildContext context, {required LudoRules r
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: AppColors.meadow,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (context) => SafeArea(
       child: SingleChildScrollView(
@@ -198,7 +199,7 @@ Future<GameMenuResult?> showGameMenu(BuildContext context, {required LudoRules r
             for (final line in rules.describe())
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
-                child: Text('• $line', style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w600)),
+                child: Text('• $line', style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w600)),
               ),
             const SizedBox(height: 14),
             BigButton(label: 'RESUME', onPressed: () => Navigator.pop(context, GameMenuResult.resume)),
@@ -253,7 +254,7 @@ class _SoundControlsState extends ConsumerState<SoundControls> {
     if (s.sfxVolume > 0) _sfx = s.sfxVolume;
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 8, 14, 6),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: toneSurface(Colors.white), borderRadius: BorderRadius.circular(18)),
       child: Column(
         children: [
           _VolumeRow(
@@ -276,7 +277,7 @@ class _SoundControlsState extends ConsumerState<SoundControls> {
           ),
           Row(
             children: [
-              const SizedBox(width: 48, child: Icon(Icons.vibration_rounded, color: AppColors.leaf)),
+              SizedBox(width: 48, child: Icon(Icons.vibration_rounded, color: toneInk(AppColors.leaf))),
               const SizedBox(width: 6),
               const Expanded(child: Text('Vibration', style: TextStyle(fontWeight: FontWeight.w800))),
               Switch(
@@ -319,7 +320,7 @@ class _VolumeRow extends StatelessWidget {
         IconButton(
           tooltip: muted ? 'Turn on ${label.toLowerCase()}' : 'Turn off ${label.toLowerCase()}',
           onPressed: onToggle,
-          icon: Icon(muted ? off : on, color: muted ? AppColors.inkSoft : AppColors.leaf),
+          icon: Icon(muted ? off : on, color: toneInk(muted ? AppColors.inkSoft : AppColors.leaf)),
         ),
         const SizedBox(width: 6),
         Expanded(

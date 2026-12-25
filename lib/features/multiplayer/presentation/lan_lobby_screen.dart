@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/tone.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
 import '../../game/domain/board_geometry/classic_board.dart';
@@ -151,7 +152,7 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
         : (host.port == LanConfig.basePort ? addresses.first : '${addresses.first}:${host.port}');
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.meadowDeep, borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(color: toneSurface(AppColors.meadowDeep), borderRadius: BorderRadius.circular(22)),
       child: Column(children: [
         const Text('Room open on this network', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
         const SizedBox(height: 6),
@@ -173,12 +174,12 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
         if (addresses.length > 1)
           Text('Also: ${addresses.skip(1).join(' · ')}',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w600, fontSize: 12)),
+              style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w600, fontSize: 12)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Friends open Wi-Fi Play and tap your room, or type this address.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w700),
+          style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w700),
         ),
       ]),
     );
@@ -224,12 +225,12 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
         ..._rulesText(lobby.rules),
         if (lobby.fillWithBots)
           Text('Empty seats: computer (${lobby.botDifficulty.name})',
-              style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w600)),
+              style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w600)),
       ];
 
   List<Widget> _rulesText(LudoRules rules) => [
         for (final line in rules.describe())
-          Text('• $line', style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w600)),
+          Text('• $line', style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w600)),
       ];
 
   Widget _bottomBar(LobbySnapshot lobby, String? myId) {
@@ -248,7 +249,7 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(hint,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w700)),
           ),
         BigButton(label: 'START MATCH', icon: Icons.play_arrow_rounded, onPressed: lobby.canStart ? _start : null),
       ]);
@@ -272,15 +273,15 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: AppColors.meadowDeep, borderRadius: BorderRadius.circular(22)),
+        decoration: BoxDecoration(color: toneSurface(AppColors.meadowDeep), borderRadius: BorderRadius.circular(22)),
         child: Row(children: [
-          Icon(icon, size: 30, color: AppColors.leafDark),
+          Icon(icon, size: 30, color: toneInk(AppColors.leafDark)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
               const SizedBox(height: 2),
-              Text(body, style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w700)),
+              Text(body, style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w700)),
             ]),
           ),
         ]),
@@ -312,10 +313,10 @@ class _MemberRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
             if (tags.isNotEmpty)
-              Text(tags, style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w700, fontSize: 12)),
+              Text(tags, style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w700, fontSize: 12)),
           ]),
         ),
-        Text(state, style: TextStyle(fontWeight: FontWeight.w900, color: color)),
+        Text(state, style: TextStyle(fontWeight: FontWeight.w900, color: toneInk(color))),
       ]),
     );
   }
@@ -331,16 +332,16 @@ class _EmptySeat extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.line, width: 2),
+          border: Border.all(color: toneRim(AppColors.line), width: 2),
         ),
         child: Row(children: [
-          Icon(bot ? Icons.smart_toy_rounded : Icons.hourglass_empty_rounded, color: AppColors.inkSoft),
+          Icon(bot ? Icons.smart_toy_rounded : Icons.hourglass_empty_rounded, color: toneInk(AppColors.inkSoft)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(bot ? 'Computer player' : 'Waiting for a player…',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: toneInk(AppColors.inkSoft), fontWeight: FontWeight.w700)),
           ),
         ]),
       );

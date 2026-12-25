@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/theme.dart';
+import '../../../app/tone.dart';
 import '../../../app/widgets.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../characters/domain/character_catalog.dart';
@@ -97,7 +97,6 @@ class _MatchSetupScreenState extends ConsumerState<MatchSetupScreen> {
     final draft = _drafts[PlayerColor.values[seatIndex]]!;
     final picked = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.meadow,
       isScrollControlled: true,
       builder: (context) => SafeArea(
         child: Padding(
@@ -141,7 +140,9 @@ class _MatchSetupScreenState extends ConsumerState<MatchSetupScreen> {
 
   void _start() {
     ref.read(localStoreProvider).clearSavedMatch();
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(config: _buildConfig())));
+    // Built once: the route may rebuild after this screen is gone.
+    final game = GameScreen(config: _buildConfig());
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => game));
   }
 
   @override
@@ -404,7 +405,7 @@ class _MatchSetupScreenState extends ConsumerState<MatchSetupScreen> {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(fieldH / 2),
-              gradient: LinearGradient(colors: [look.field, Colors.white, look.field]),
+              gradient: LinearGradient(colors: toneSurfaces([look.field, Colors.white, look.field])),
               border: Border.all(color: look.disc, width: 1.6 * k),
             ),
             alignment: Alignment.center,
@@ -473,8 +474,8 @@ class _MatchSetupScreenState extends ConsumerState<MatchSetupScreen> {
   );
 }
 
-const _ink = Color(0xFF11115A);
-const _green = Color(0xFF13801C);
+Color get _ink => toneInk(const Color(0xFF11115A));
+Color get _green => toneInk(const Color(0xFF13801C));
 
 /// Vivid seat palette (brighter than the in-game team colours).
 class _SeatLook {
@@ -580,7 +581,7 @@ class _TickBadge extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: _green,
+      color: const Color(0xFF13801C),
       border: Border.all(color: Colors.white, width: size * 0.08),
       boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), offset: const Offset(0, 2), blurRadius: 3)],
     ),
@@ -641,9 +642,11 @@ class _Panel extends StatelessWidget {
     padding: EdgeInsets.fromLTRB(13 * k, 5 * k, 13 * k, 9 * k),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(18 * k),
-      color: const Color(0xFFE2F0F8).withValues(alpha: 0.75),
-      border: Border.all(color: Colors.white, width: 2 * k),
-      boxShadow: [BoxShadow(color: const Color(0xFF8DB9E2).withValues(alpha: 0.6), offset: Offset(0, 2 * k))],
+      color: toneSurface(const Color(0xFFE2F0F8)).withValues(alpha: 0.75),
+      border: Border.all(color: toneRim(Colors.white), width: 2 * k),
+      boxShadow: [
+        BoxShadow(color: toneSurface(const Color(0xFF8DB9E2)).withValues(alpha: 0.6), offset: Offset(0, 2 * k)),
+      ],
     ),
     child: child,
   );
@@ -660,12 +663,12 @@ class _InfoChip extends StatelessWidget {
     padding: EdgeInsets.symmetric(horizontal: 9 * k, vertical: 1.5 * k),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(18 * k),
-      color: const Color(0xFFCDE5FC),
-      border: Border.all(color: Colors.white, width: 1.8 * k),
+      color: toneSurface(const Color(0xFFCDE5FC)),
+      border: Border.all(color: toneRim(Colors.white), width: 1.8 * k),
     ),
     child: Row(
       children: [
-        Icon(icon, color: const Color(0xFF7A4A12), size: 29 * k),
+        Icon(icon, color: toneInk(const Color(0xFF7A4A12)), size: 29 * k),
         SizedBox(width: 10 * k),
         Expanded(
           child: Text(
@@ -744,10 +747,10 @@ class _BoardTile extends StatelessWidget {
                 padding: EdgeInsets.all((selected ? 4 : 2.5) * k),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14 * k),
-                  color: selected ? const Color(0xFF169A22) : Colors.white,
+                  color: selected ? const Color(0xFF169A22) : toneRim(Colors.white),
                   boxShadow: [
                     BoxShadow(
-                      color: selected ? const Color(0xFF0B6A14) : const Color(0xFF7FA6CC),
+                      color: selected ? const Color(0xFF0B6A14) : toneSurface(const Color(0xFF7FA6CC)),
                       offset: Offset(0, 2.5 * k),
                     ),
                   ],

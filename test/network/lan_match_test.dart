@@ -284,6 +284,38 @@ void main() {
     expect(check(PlayerColor.red, st: over), RejectReason.matchFinished);
   });
 
+  test('malformed hellos do not crash the host or take a seat', () async {
+    final host = await openHost();
+    addTearDown(host.close);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${host.port}/play');
+    ws
+      ..add('not json')
+      ..add('[1,2]')
+      ..add('{"t":"action","kind":"roll"}');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(host.lobby.members, hasLength(1));
+    // Wrong field types fall back to defaults.
+    ws.add('{"t":"hello","proto":${LanConfig.protocol},"name":7,"characterId":{"a":1}}');
+    await until(() => host.lobby.members.length == 2, timeout: const Duration(seconds: 5));
+    expect(host.lobby.members.last.name, 'Player');
+    await ws.close();
+  });
+
+  test('silent connections are limited and players can still join after they go', () async {
+    final host = await openHost();
+    addTearDown(host.close);
+    final uri = 'ws://127.0.0.1:${host.port}/play';
+    final idle = [for (var i = 0; i < LanConfig.maxPending; i++) await WebSocket.connect(uri)];
+    await expectLater(WebSocket.connect(uri), throwsA(isA<WebSocketException>()));
+    for (final ws in idle) {
+      await ws.close();
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final guest = await join(host, 'Asha');
+    await until(() => host.lobby.members.length == 2, timeout: const Duration(seconds: 5));
+    await guest.leave();
+  });
+
   test('HostAddress parsing', () {
     expect(HostAddress.tryParse('192.168.1.23'), const HostAddress('192.168.1.23', 4040));
     expect(HostAddress.tryParse(' ws://10.0.0.5:4042/play '), const HostAddress('10.0.0.5', 4042));

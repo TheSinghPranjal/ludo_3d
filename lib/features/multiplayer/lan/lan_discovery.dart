@@ -119,11 +119,13 @@ class RoomScanner extends ChangeNotifier {
       final j = jsonDecode(utf8.decode(d.data));
       if (j is! Map || j['app'] != LanConfig.appTag || j['proto'] != LanConfig.protocol) return;
       final port = j['port'];
-      if (port is! int) return;
+      if (port is! int || port <= 0 || port > 65535) return;
       final address = HostAddress(d.address.address, port);
+      if (!_rooms.containsKey(address) && _rooms.length >= LanConfig.maxRooms) return;
+      final name = (j['room'] as String?) ?? 'Room';
       _rooms[address] = DiscoveredRoom(
         address: address,
-        roomName: (j['room'] as String?) ?? 'Room',
+        roomName: name.length > LanConfig.maxRoomName ? name.substring(0, LanConfig.maxRoomName) : name,
         players: (j['players'] as int?) ?? 1,
         open: (j['open'] as bool?) ?? true,
         lastSeen: DateTime.now(),

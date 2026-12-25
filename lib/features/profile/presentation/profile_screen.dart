@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tone.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../characters/domain/character_catalog.dart';
 import '../../customization/presentation/customize_screen.dart';
@@ -10,12 +11,12 @@ import '../../home/presentation/widgets/award_art.dart';
 import '../../home/presentation/widgets/home_art.dart';
 import '../../home/presentation/widgets/home_components.dart';
 
-const _ink = Color(0xFF0C0A4E);
-const _green = Color(0xFF0B6B1A);
+Color get _ink => toneInk(const Color(0xFF0C0A4E));
+Color get _green => toneInk(const Color(0xFF0B6B1A));
 const _maxName = 16;
 
-TextStyle _text(double size, {FontWeight weight = FontWeight.w900, Color color = _ink}) =>
-    TextStyle(fontFamily: 'Nunito', fontWeight: weight, fontSize: size, color: color, height: 1.15);
+TextStyle _text(double size, {FontWeight weight = FontWeight.w900, Color? color}) =>
+    TextStyle(fontFamily: 'Nunito', fontWeight: weight, fontSize: size, color: color ?? _ink, height: 1.15);
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -181,7 +182,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             builder: (context, value, _) => Text(
               '${value.text.characters.length}/$_maxName',
               textAlign: TextAlign.right,
-              style: _text(16 * k, weight: FontWeight.w800, color: const Color(0xFF8A8680)),
+              style: _text(16 * k, weight: FontWeight.w800, color: toneInk(const Color(0xFF8A8680))),
             ),
           ),
         ),
@@ -193,13 +194,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             padding: EdgeInsets.symmetric(horizontal: 22 * k),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(29 * k),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFFE2F2FF), Color(0xFFBBDDFB), Color(0xFF93C8F6)],
+                colors: [
+                  toneSurface(const Color(0xFFE2F2FF)),
+                  toneSurface(const Color(0xFFBBDDFB)),
+                  toneSurface(const Color(0xFF93C8F6)),
+                ],
               ),
-              border: Border.all(color: Colors.white, width: 2 * k),
-              boxShadow: [BoxShadow(color: const Color(0xFF4A8CCB), offset: Offset(0, 3 * k))],
+              border: Border.all(color: toneRim(Colors.white), width: 2 * k),
+              boxShadow: [BoxShadow(color: toneSurface(const Color(0xFF4A8CCB)), offset: Offset(0, 3 * k))],
             ),
             child: Row(
               children: [
@@ -230,8 +235,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     padding: EdgeInsets.only(left: (wide ? 21 : 13) * k, right: 7 * k),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(24 * k),
-      color: const Color(0xFFFFF9F0),
-      border: Border.all(color: const Color(0xFFB8ADA0), width: 2 * k),
+      color: toneSurface(const Color(0xFFFFF9F0)),
+      border: Border.all(color: toneRim(const Color(0xFFB8ADA0)), width: 2 * k),
     ),
     child: Row(
       children: [
@@ -466,9 +471,9 @@ class _StatTile extends StatelessWidget {
       height: (wide ? 97 : 80) * k,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24 * k),
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors),
-        border: Border.all(color: Colors.white, width: 2 * k),
-        boxShadow: [BoxShadow(color: edge, offset: Offset(0, 2.5 * k))],
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: toneSurfaces(colors)),
+        border: Border.all(color: toneRim(Colors.white), width: 2 * k),
+        boxShadow: [BoxShadow(color: toneSurface(edge), offset: Offset(0, 2.5 * k))],
       ),
       child: Row(
         children: [

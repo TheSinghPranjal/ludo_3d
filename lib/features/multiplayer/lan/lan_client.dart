@@ -148,7 +148,9 @@ class LanClient extends ChangeNotifier {
           _starts.add(LanMatchStart(config, state, link));
         }
       case 'roll':
-        _match?._events.add(RemoteRoll(msg['v'] as int, msg['value'] as int));
+        final value = msg['value'] as int;
+        if (value < 1 || value > 6) throw const FormatException('dice value');
+        _match?._events.add(RemoteRoll(msg['v'] as int, value));
       case 'move':
         _match?._events.add(RemoteMove(
           msg['v'] as int,
@@ -159,7 +161,7 @@ class LanClient extends ChangeNotifier {
       case 'emote':
         final c = PlayerColor.values.asNameMap()[msg['color']];
         final text = msg['text'];
-        if (c != null && text is String) _match?._emotes.add((c, text));
+        if (c != null && text is String && text.length <= LanConfig.maxEmote) _match?._emotes.add((c, text));
       case 'ended':
         _match?._end(msg['reason'] as String? ?? 'The host ended the match');
         _match = null;

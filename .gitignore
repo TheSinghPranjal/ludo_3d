@@ -43,3 +43,24 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Signing keys, credentials and secrets: never commit. This is the root rule;
+# android/.gitignore only covers files below android/.
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.pfx
+*.pepk
+key.properties
+.env
+.env.*
+!.env.example
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*service_account*.json
+*.aab
+*.apk
+/symbols/

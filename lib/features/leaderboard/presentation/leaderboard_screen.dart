@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tone.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../customization/presentation/customize_screen.dart';
 import '../../home/presentation/mode_select_screen.dart';
@@ -8,12 +9,12 @@ import '../../home/presentation/widgets/award_art.dart';
 import '../../home/presentation/widgets/home_art.dart';
 import '../../home/presentation/widgets/home_components.dart';
 
-const _ink = Color(0xFF0C0A4E);
-const _soft = Color(0xFF4A4658);
-const _green = Color(0xFF0B6B1A);
+Color get _ink => toneInk(const Color(0xFF0C0A4E));
+Color get _soft => toneInk(const Color(0xFF4A4658));
+Color get _green => toneInk(const Color(0xFF0B6B1A));
 
-TextStyle _text(double size, {FontWeight weight = FontWeight.w900, Color color = _ink}) =>
-    TextStyle(fontFamily: 'Nunito', fontWeight: weight, fontSize: size, color: color, height: 1.15);
+TextStyle _text(double size, {FontWeight weight = FontWeight.w900, Color? color}) =>
+    TextStyle(fontFamily: 'Nunito', fontWeight: weight, fontSize: size, color: color ?? _ink, height: 1.15);
 
 /// Records kept on this device.
 class LeaderboardScreen extends ConsumerWidget {
@@ -113,13 +114,13 @@ class LeaderboardScreen extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(11 * k, 7 * k, 13 * k, 7 * k),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22 * k),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, Color(0xFFFFF3E0)],
+          colors: [toneSurface(Colors.white), toneSurface(const Color(0xFFFFF3E0))],
         ),
         boxShadow: [
-          BoxShadow(color: const Color(0xFFD9BE96), offset: Offset(0, 3 * k)),
+          BoxShadow(color: toneSurface(const Color(0xFFD9BE96)), offset: Offset(0, 3 * k)),
           BoxShadow(color: Colors.black.withValues(alpha: 0.12), offset: Offset(0, 6 * k), blurRadius: 6 * k),
         ],
       ),
@@ -182,10 +183,10 @@ class LeaderboardScreen extends ConsumerWidget {
             padding: EdgeInsets.symmetric(horizontal: (wide ? 16 : 9) * k),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24 * k),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFFD6F2C4), Color(0xFFBDE9A6)],
+                colors: [toneSurface(const Color(0xFFD6F2C4)), toneSurface(const Color(0xFFBDE9A6))],
               ),
             ),
             child: Center(
@@ -221,17 +222,17 @@ class LeaderboardScreen extends ConsumerWidget {
     padding: EdgeInsets.symmetric(horizontal: 24 * k, vertical: 9 * k),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(29 * k),
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0xFFD0E3FF), Color(0xFFB2CEFA)],
+        colors: [toneSurface(const Color(0xFFD0E3FF)), toneSurface(const Color(0xFFB2CEFA))],
       ),
-      border: Border.all(color: Colors.white, width: 3 * k),
-      boxShadow: [BoxShadow(color: const Color(0xFF9DB6DC), offset: Offset(0, 2.5 * k))],
+      border: Border.all(color: toneRim(Colors.white), width: 3 * k),
+      boxShadow: [BoxShadow(color: toneSurface(const Color(0xFF9DB6DC)), offset: Offset(0, 2.5 * k))],
     ),
     child: Row(
       children: [
-        Icon(Icons.wifi_rounded, color: const Color(0xFF1248E8), size: 37 * k),
+        Icon(Icons.wifi_rounded, color: toneInk(const Color(0xFF1248E8)), size: 37 * k),
         SizedBox(width: 14 * k),
         Expanded(
           child: Text(
@@ -267,10 +268,15 @@ class LeaderboardScreen extends ConsumerWidget {
         Text('Your records', style: _text(24 * k)),
         SizedBox(height: 8 * k),
         for (final (label, value, art, tint) in <(String, String, CustomPainter, Color)>[
-          ('Win rate', '${(stats.winRate * 100).round()}%', const TargetPainter(), const Color(0xFFFFDCE2)),
-          ('Captures', '${stats.captures}', const RedDicePainter(), const Color(0xFFE4D6FF)),
-          ('Sixes', '${stats.sixes}', const SixFacePainter(), const Color(0xFFFFE9A8)),
-          ('Tokens home', '${stats.tokensHome}', const HousePainter(), const Color(0xFFC4F3E8)),
+          (
+            'Win rate',
+            '${(stats.winRate * 100).round()}%',
+            const TargetPainter(),
+            toneSurface(const Color(0xFFFFDCE2)),
+          ),
+          ('Captures', '${stats.captures}', const RedDicePainter(), toneSurface(const Color(0xFFE4D6FF))),
+          ('Sixes', '${stats.sixes}', const SixFacePainter(), toneSurface(const Color(0xFFFFE9A8))),
+          ('Tokens home', '${stats.tokensHome}', const HousePainter(), toneSurface(const Color(0xFFC4F3E8))),
         ])
           Container(
             height: 52 * k,
@@ -279,7 +285,7 @@ class LeaderboardScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18 * k),
               color: tint,
-              border: Border.all(color: Colors.white, width: 2 * k),
+              border: Border.all(color: toneRim(Colors.white), width: 2 * k),
               boxShadow: [BoxShadow(color: Color.lerp(tint, Colors.black, 0.25)!, offset: Offset(0, 2 * k))],
             ),
             child: Row(

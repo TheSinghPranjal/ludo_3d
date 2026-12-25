@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tone.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../characters/domain/character_catalog.dart';
 import '../../game/rendering/preview_scene.dart';
@@ -78,12 +79,14 @@ class _CustomizeScreenState extends ConsumerState<CustomizeScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: const Color(0xFF6DB83F),
+        backgroundColor: toneBackdrop(const Color(0xFF6DB83F)),
         body: Stack(
           children: [
             Positioned.fill(
               child: Image.asset(
                 'assets/images/home_bg.jpg',
+                color: toneImageTint,
+                colorBlendMode: BlendMode.srcATop,
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
                 filterQuality: FilterQuality.medium,
@@ -247,7 +250,8 @@ class _TabPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(22 * k);
-    const ink = Color(0xFF11115A);
+    const base = Color(0xFF11115A);
+    final ink = selected ? base : toneInk(base);
     return Pressable(
       onTap: onTap,
       semanticLabel: label,
@@ -264,12 +268,16 @@ class _TabPill extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: selected
                   ? const [Color(0xFFFFE680), Color(0xFFFFC928), Color(0xFFF5A812)]
-                  : const [Color(0xFFEAF6FF), Color(0xFFC5E3FA), Color(0xFFA9D3F5)],
+                  : [
+                      toneSurface(const Color(0xFFEAF6FF)),
+                      toneSurface(const Color(0xFFC5E3FA)),
+                      toneSurface(const Color(0xFFA9D3F5)),
+                    ],
             ),
-            border: Border.all(color: selected ? const Color(0xFFFFF4B8) : Colors.white, width: 2.5),
+            border: Border.all(color: selected ? const Color(0xFFFFF4B8) : toneRim(Colors.white), width: 2.5),
             boxShadow: [
               BoxShadow(
-                color: selected ? const Color(0xFFD08A10) : const Color(0xFF7FA9CC),
+                color: selected ? const Color(0xFFD08A10) : toneSurface(const Color(0xFF7FA9CC)),
                 offset: const Offset(0, 4),
               ),
               if (selected) BoxShadow(color: const Color(0xFFFFD84A).withValues(alpha: 0.7), blurRadius: 12),
@@ -335,7 +343,8 @@ class _ThemeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF14213D);
+    const base = Color(0xFF14213D);
+    final ink = selected ? base : toneInk(base);
     final r = BorderRadius.circular(24 * k);
     final h = 100 * k;
     return Pressable(
@@ -354,12 +363,19 @@ class _ThemeCard extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: selected
                   ? const [Color(0xFFFFF3B0), Color(0xFFFFE27A), Color(0xFFFFD54A)]
-                  : const [Colors.white, Color(0xFFF2F5F7), Color(0xFFE6ECEF)],
+                  : [
+                      toneSurface(Colors.white),
+                      toneSurface(const Color(0xFFF2F5F7)),
+                      toneSurface(const Color(0xFFE6ECEF)),
+                    ],
             ),
-            border: Border.all(color: selected ? const Color(0xFFFFC928) : Colors.white, width: selected ? 3.5 : 3),
+            border: Border.all(
+              color: selected ? const Color(0xFFFFC928) : toneRim(Colors.white),
+              width: selected ? 3.5 : 3,
+            ),
             boxShadow: [
               BoxShadow(
-                color: selected ? const Color(0xFFD9A21C) : const Color(0xFFB4C2C8),
+                color: selected ? const Color(0xFFD9A21C) : toneSurface(const Color(0xFFB4C2C8)),
                 offset: const Offset(0, 5),
               ),
               if (selected) BoxShadow(color: const Color(0xFFFFE066).withValues(alpha: 0.8), blurRadius: 16),
@@ -584,12 +600,16 @@ class _ChoiceCard extends StatelessWidget {
                     end: Alignment.bottomCenter,
                     colors: selected
                         ? const [Color(0xFFFFE680), Color(0xFFFFC928), Color(0xFFF5A812)]
-                        : const [Colors.white, Color(0xFFFFFBF2), Color(0xFFFBF3E2)],
+                        : [
+                            toneSurface(Colors.white),
+                            toneSurface(const Color(0xFFFFFBF2)),
+                            toneSurface(const Color(0xFFFBF3E2)),
+                          ],
                   ),
-                  border: Border.all(color: selected ? const Color(0xFFFFF4B8) : Colors.white, width: 3),
+                  border: Border.all(color: selected ? const Color(0xFFFFF4B8) : toneRim(Colors.white), width: 3),
                   boxShadow: [
                     BoxShadow(
-                      color: selected ? const Color(0xFFD08A10) : const Color(0xFFD9C492),
+                      color: selected ? const Color(0xFFD08A10) : toneSurface(const Color(0xFFD9C492)),
                       offset: const Offset(0, 5),
                     ),
                     if (selected) BoxShadow(color: const Color(0xFFFFD84A).withValues(alpha: 0.8), blurRadius: 14),
@@ -607,7 +627,7 @@ class _ChoiceCard extends StatelessWidget {
                       width: double.infinity,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16 * k),
-                        color: selected ? Colors.white.withValues(alpha: 0.18) : const Color(0xFFFAEBCF),
+                        color: selected ? Colors.white.withValues(alpha: 0.18) : toneSurface(const Color(0xFFFAEBCF)),
                       ),
                       child: child,
                     ),
@@ -623,7 +643,7 @@ class _ChoiceCard extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                         fontSize: labelSize,
                         height: 1.2,
-                        color: const Color(0xFF11115A),
+                        color: selected ? const Color(0xFF11115A) : toneInk(const Color(0xFF11115A)),
                       ),
                     ),
                   ),

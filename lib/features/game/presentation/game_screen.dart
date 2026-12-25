@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tone.dart';
 import '../../../app/theme.dart';
 import '../../../core/audio/audio_service.dart';
 import '../../../core/settings/app_settings.dart';
@@ -216,8 +217,14 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
       Navigator.of(context).pop();
     } else if (result == GameMenuResult.restart) {
       ref.read(localStoreProvider).clearSavedMatch();
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(config: widget.config)));
+      _playAgain();
     }
+  }
+
+  void _playAgain() {
+    // Built once: the route may rebuild after this screen is gone.
+    final game = GameScreen(config: widget.config);
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => game));
   }
 
   @override
@@ -329,11 +336,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
                 finish: _engine.finish,
                 onHome: () => Navigator.of(context).pop(),
                 homeLabel: widget.link != null ? 'ROOM' : 'HOME',
-                onAgain: widget.link != null
-                    ? null
-                    : () => Navigator.of(
-                        context,
-                      ).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(config: widget.config))),
+                onAgain: widget.link != null ? null : _playAgain,
               ),
           ],
         ),
@@ -411,18 +414,22 @@ class _Hud extends StatelessWidget {
                   margin: const EdgeInsets.only(top: 2),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: const LinearGradient(
+                    gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Colors.white, Color(0xFFEDEBE4), Color(0xFFD8D4CA)],
+                      colors: [
+                        toneSurface(Colors.white),
+                        toneSurface(const Color(0xFFEDEBE4)),
+                        toneSurface(const Color(0xFFD8D4CA)),
+                      ],
                     ),
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0xFFB0AA9C), offset: Offset(0, 4)),
+                    border: Border.all(color: toneRim(Colors.white), width: 2),
+                    boxShadow: [
+                      BoxShadow(color: toneSurface(const Color(0xFFB0AA9C)), offset: Offset(0, 4)),
                       BoxShadow(color: Color(0x40000000), offset: Offset(0, 7), blurRadius: 8),
                     ],
                   ),
-                  child: const Icon(Icons.menu_rounded, size: 30, color: Color(0xFF1B2A5C)),
+                  child: Icon(Icons.menu_rounded, size: 30, color: toneInk(const Color(0xFF1B2A5C))),
                 ),
               ),
               const SizedBox(width: 6),
@@ -454,10 +461,10 @@ class _Hud extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(10, 4, 8, 4),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.white, Color(0xFFF6F3EC)],
+                    colors: [toneSurface(Colors.white), toneSurface(const Color(0xFFF6F3EC))],
                   ),
                   border: Border.all(color: color, width: 3.5),
                   boxShadow: [
@@ -499,15 +506,19 @@ class _Hud extends StatelessWidget {
                             current.seat.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22, color: Color(0xFF14213D)),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 22,
+                              color: toneInk(const Color(0xFF14213D)),
+                            ),
                           ),
                           Text(
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             '${current.color.label} · Home ${current.finishedCount(finish)}/4'
                             '${controller.lastDice != null ? ' · rolled ${controller.lastDice}' : ''}',
-                            style: const TextStyle(
-                              color: Color(0xFF4A5468),
+                            style: TextStyle(
+                              color: toneInk(const Color(0xFF4A5468)),
                               fontWeight: FontWeight.w700,
                               fontSize: 13.5,
                             ),
@@ -536,9 +547,9 @@ class _Hud extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: toneSurface(Colors.white),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.ink, width: 2),
+                      border: Border.all(color: toneRim(AppColors.ink), width: 2),
                     ),
                     child: Text(emote!, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                   ),
@@ -573,16 +584,16 @@ class _EmoteButton extends StatelessWidget {
         width: 50,
         height: 50,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.white, Color(0xFFF1EFEA)],
+            colors: [toneSurface(Colors.white), toneSurface(const Color(0xFFF1EFEA))],
           ),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: const [BoxShadow(color: Color(0xFFB9B2A4), offset: Offset(0, 3))],
+          border: Border.all(color: toneRim(Colors.white), width: 2),
+          boxShadow: [BoxShadow(color: toneSurface(const Color(0xFFB9B2A4)), offset: Offset(0, 3))],
         ),
-        child: const Icon(Icons.sms_rounded, color: Color(0xFF1B2A5C), size: 28),
+        child: Icon(Icons.sms_rounded, color: toneInk(const Color(0xFF1B2A5C)), size: 28),
       ),
     );
   }

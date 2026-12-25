@@ -70,7 +70,7 @@ class AudioService {
       await p.setVolume(sfxVolume);
       await p.play(AssetSource('audio/${sfx.file}'), mode: PlayerMode.lowLatency);
     } catch (e) {
-      debugPrint('audio: $e');
+      if (kDebugMode) debugPrint('audio: $e');
     }
   }
 
@@ -93,7 +93,7 @@ class AudioService {
         await _music!.pause();
       }
     } catch (e) {
-      debugPrint('music: $e');
+      if (kDebugMode) debugPrint('music: $e');
     } finally {
       _startingMusic = false;
     }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
+import 'tone.dart';
 import '../core/audio/audio_service.dart';
 import '../features/characters/domain/character_catalog.dart';
 import '../features/characters/rendering/character_builder.dart';
@@ -20,16 +21,16 @@ class ChunkyCard extends ConsumerStatefulWidget {
     super.key,
     required this.child,
     this.onTap,
-    this.color = Colors.white,
-    this.borderColor = AppColors.ink,
+    this.color,
+    this.borderColor,
     this.padding = const EdgeInsets.all(16),
     this.semanticLabel,
   });
 
   final Widget child;
   final VoidCallback? onTap;
-  final Color color;
-  final Color borderColor;
+  final Color? color;
+  final Color? borderColor;
   final EdgeInsets padding;
   final String? semanticLabel;
 
@@ -43,6 +44,8 @@ class _ChunkyCardState extends ConsumerState<ChunkyCard> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
+    final color = widget.color ?? toneSurface(Colors.white);
+    final borderColor = widget.borderColor ?? toneRim(AppColors.ink);
     return Semantics(
       button: enabled,
       label: widget.semanticLabel,
@@ -63,12 +66,12 @@ class _ChunkyCardState extends ConsumerState<ChunkyCard> {
             duration: const Duration(milliseconds: 120),
             padding: widget.padding,
             decoration: BoxDecoration(
-              color: enabled ? widget.color : widget.color.withValues(alpha: 0.6),
+              color: enabled ? color : color.withValues(alpha: 0.6),
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: widget.borderColor.withValues(alpha: enabled ? 1 : 0.35), width: 2),
+              border: Border.all(color: borderColor.withValues(alpha: enabled ? 1 : 0.35), width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: widget.borderColor.withValues(alpha: enabled ? 1 : 0.3),
+                  color: borderColor.withValues(alpha: enabled ? 1 : 0.3),
                   offset: Offset(0, _down ? 1 : 4),
                 ),
               ],

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tone.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../characters/domain/character_catalog.dart';
 import '../../customization/presentation/customize_screen.dart';
@@ -80,7 +81,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: const Color(0xFF3E8E3A),
+        backgroundColor: toneBackdrop(const Color(0xFF3E8E3A)),
         body: LayoutBuilder(
           builder: (context, box) {
             final cw = math.min(box.maxWidth, 480.0);
@@ -93,6 +94,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Positioned.fill(
                   child: Image.asset(
                     'assets/images/home_bg.jpg',
+                    color: toneImageTint,
+                    colorBlendMode: BlendMode.srcATop,
                     fit: BoxFit.cover,
                     alignment: Alignment.topCenter,
                     filterQuality: FilterQuality.medium,

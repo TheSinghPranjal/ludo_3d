@@ -17,6 +17,7 @@ import 'package:ludo_3d/features/game/application/match_config.dart';
 import 'package:ludo_3d/features/game/domain/models/game_state.dart';
 import 'package:ludo_3d/features/game/domain/models/player_color.dart';
 import 'package:ludo_3d/features/game/domain/rules/ludo_rules.dart';
+import 'package:ludo_3d/features/game/presentation/game_overlays.dart';
 import 'package:ludo_3d/features/game/presentation/game_screen.dart';
 import 'package:ludo_3d/features/game/presentation/match_setup_screen.dart';
 import 'package:ludo_3d/features/home/presentation/home_screen.dart';
@@ -24,6 +25,7 @@ import 'package:ludo_3d/features/home/presentation/mode_select_screen.dart';
 import 'package:ludo_3d/features/game/domain/board_geometry/classic_board.dart';
 import 'package:ludo_3d/features/game/domain/rules/rules_engine.dart';
 import 'package:ludo_3d/features/leaderboard/presentation/leaderboard_screen.dart';
+import 'package:ludo_3d/features/multiplayer/presentation/lan_screen.dart';
 import 'package:ludo_3d/features/profile/presentation/profile_screen.dart';
 import 'package:ludo_3d/features/settings/presentation/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,6 +111,24 @@ void main() {
   screens['pass_play'] = () => const MatchSetupScreen(mode: MatchMode.passAndPlay);
   screens['match_setup_ipad'] = () => const MatchSetupScreen(mode: MatchMode.vsComputer);
   screens['pass_play_ipad'] = () => const MatchSetupScreen(mode: MatchMode.passAndPlay);
+  // Every screen again in dark mode, plus the ones only checked there.
+  screens['wifi_dark'] = () => const LanScreen();
+  screens['privacy_dark'] = () => const SettingsScreen();
+  screens['victory_dark'] = () {
+    final config = (screens['game']!() as GameScreen).config;
+    final state = RulesEngine(ClassicBoardGeometry())
+        .newGame(config.seats, config.rules)
+        .copyWith(finishOrder: PlayerColor.values);
+    return Scaffold(
+      body: VictoryOverlay(state: state, standings: state.players, finish: 57, onHome: () {}, onAgain: () {}),
+    );
+  };
+  for (final name in [
+    'home', 'mode_select', 'customize', 'customize_boards', 'customize_dice', 'match_setup', 'pass_play', 'settings',
+    'leaderboard', 'leaderboard_records', 'profile', 'game', 'game_menu', //
+  ]) {
+    screens['${name}_dark'] = screens[name]!;
+  }
   for (final e in screens.entries) {
     testWidgets('snapshot ${e.key}', (tester) async {
       final ipad = e.key.endsWith('_ipad');
@@ -122,6 +142,7 @@ void main() {
         if (e.key.contains('records'))
           'stats.v1': '{"games":24,"wins":11,"captures":63,"sixes":140,"tokensHome":71}',
         if (e.key.contains('resume')) 'savedMatch.v1': '{}',
+        if (e.key.endsWith('_dark')) 'settings.v1': '{"themeMode":"dark"}',
         if (e.key == 'customize_dino') 'settings.v1': '{"characterId":"dinosaur"}',
       });
       final prefs = await SharedPreferences.getInstance();
@@ -147,6 +168,11 @@ void main() {
       }
       if (e.key.startsWith('game_menu')) {
         await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.pump();
+      }
+      if (e.key == 'privacy_dark') {
+        await tester.ensureVisible(find.text('Privacy'));
+        await tester.tap(find.text('Privacy'));
         await tester.pump();
       }
       await tester.pump(const Duration(milliseconds: 500));

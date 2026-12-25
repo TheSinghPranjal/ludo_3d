@@ -168,7 +168,12 @@ class LanHost extends ChangeNotifier {
     if (!WebSocketTransformer.isUpgradeRequest(req)) {
       req.response
         ..statusCode = HttpStatus.ok
-        ..write('Hoppy Ludo 3D room: $roomName');
+        ..write('Hoppy Ludo 3D');
+      await req.response.close();
+      return;
+    }
+    if (_pending.length >= LanConfig.maxPending) {
+      req.response.statusCode = HttpStatus.serviceUnavailable;
       await req.response.close();
       return;
     }
@@ -178,8 +183,16 @@ class LanHost extends ChangeNotifier {
     } catch (_) {
       return;
     }
+    if (_closed) {
+      unawaited(ws.close());
+      return;
+    }
     ws.pingInterval = LanConfig.pingInterval;
     _pending.add(ws);
+    // A connection that never says hello must not hold a slot.
+    final helloTimeout = Timer(LanConfig.helloTimeout, () {
+      if (_pending.contains(ws)) unawaited(ws.close());
+    });
     _Member? member;
     ws.listen(
       (raw) {
@@ -187,12 +200,16 @@ class LanHost extends ChangeNotifier {
         if (msg == null) return;
         if (member == null) {
           member = _onHello(ws, msg);
-          if (member != null) _pending.remove(ws);
+          if (member != null) {
+            _pending.remove(ws);
+            helloTimeout.cancel();
+          }
         } else if (identical(member!.socket, ws)) {
           _onMessage(member!, msg);
         }
       },
       onDone: () {
+        helloTimeout.cancel();
         _pending.remove(ws);
         final m = member;
         if (m != null && identical(m.socket, ws)) _onDropped(m, left: false);
@@ -231,7 +248,8 @@ class LanHost extends ChangeNotifier {
       return null;
     }
     final name = _cleanName(msg['name']);
-    final characterId = CharacterCatalog.byId(msg['characterId'] as String? ?? '').id;
+    final rawCharacter = msg['characterId'];
+    final characterId = CharacterCatalog.byId(rawCharacter is String ? rawCharacter : '').id;
 
     // Rejoin with the secret token issued on first join.
     final id = msg['playerId'];
@@ -407,7 +425,7 @@ class LanHost extends ChangeNotifier {
       m.takeover?.cancel();
       await m.socket?.close();
     }
-    for (final ws in _pending) {
+    for (final ws in _pending.toList()) {
       await ws.close();
     }
     await _server?.close(force: true);

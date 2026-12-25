@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/tone.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../game/domain/rules/ludo_rules.dart';
 import '../../game/rendering/ludo_board_renderer.dart';
 import '../../home/presentation/widgets/home_art.dart';
 import '../../home/presentation/widgets/home_components.dart';
 
-const _ink = Color(0xFF11115A);
-const _green = Color(0xFF13801C);
+Color get _ink => toneInk(const Color(0xFF11115A));
+const _leaf = Color(0xFF13801C);
+Color get _green => toneInk(_leaf);
 
-TextStyle _text(double size, {FontWeight weight = FontWeight.w900, Color color = _ink}) =>
-    TextStyle(fontFamily: 'Nunito', fontWeight: weight, fontSize: size, color: color, height: 1.15);
+TextStyle _text(double size, {FontWeight weight = FontWeight.w900, Color? color}) =>
+    TextStyle(fontFamily: 'Nunito', fontWeight: weight, fontSize: size, color: color ?? _ink, height: 1.15);
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -74,6 +76,16 @@ class SettingsScreen extends ConsumerWidget {
             colors: const [Color(0xFFDDEBFF), Color(0xFFC6DDFB)],
             edge: const Color(0xFF6FA0E4),
             children: [
+              _ChoiceRow<ThemeMode>(
+                k: k,
+                wide: wide,
+                icon: Icons.dark_mode_rounded,
+                label: 'Appearance',
+                values: const [ThemeMode.light, ThemeMode.dark, ThemeMode.system],
+                labels: const ['Light', 'Dark', 'System'],
+                selected: s.themeMode,
+                onChanged: (v) => n.update((x) => x.copyWith(themeMode: v)),
+              ),
               _ChoiceRow<GraphicsQuality>(
                 k: k,
                 wide: wide,
@@ -98,7 +110,7 @@ class SettingsScreen extends ConsumerWidget {
               _SliderRow(
                 k: k,
                 icon: Icons.search_rounded,
-                tint: const Color(0xFF1140B8),
+                tint: toneInk(const Color(0xFF1140B8)),
                 label: 'Default camera zoom',
                 labelWidth: (wide ? 190 : 112) * k,
                 min: 0.85,
@@ -111,7 +123,7 @@ class SettingsScreen extends ConsumerWidget {
               _ToggleRow(
                 k: k,
                 icon: Icons.open_with_rounded,
-                tint: const Color(0xFF1140B8),
+                tint: toneInk(const Color(0xFF1140B8)),
                 label: 'Auto-move when only one move',
                 value: s.autoMoveSingleOption,
                 onChanged: (v) => n.update((x) => x.copyWith(autoMoveSingleOption: v)),
@@ -145,8 +157,10 @@ class SettingsScreen extends ConsumerWidget {
                 padding: EdgeInsets.symmetric(horizontal: 10 * k, vertical: 6 * k),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14 * k),
-                  gradient: const LinearGradient(colors: [Color(0xFFFFE6B4), Color(0xFFFFF1D2)]),
-                  border: Border.all(color: const Color(0xFFF2D292), width: 1.2 * k),
+                  gradient: LinearGradient(
+                    colors: [toneSurface(const Color(0xFFFFE6B4)), toneSurface(const Color(0xFFFFF1D2))],
+                  ),
+                  border: Border.all(color: toneRim(const Color(0xFFF2D292)), width: 1.2 * k),
                 ),
                 child: s.rulesPreset == RulesPreset.custom
                     ? _customRules(k, wide, s.customRules, (r) => n.update((x) => x.copyWith(customRules: r)))
@@ -217,7 +231,7 @@ class SettingsScreen extends ConsumerWidget {
                         width: 7 * k,
                         height: 7 * k,
                         margin: EdgeInsets.only(top: 4.5 * k, right: 8 * k),
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: _green),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: _green),
                       ),
                       Expanded(
                         child: Text(line, style: _text(13 * k, weight: FontWeight.w800)),
@@ -282,7 +296,7 @@ class SettingsScreen extends ConsumerWidget {
         onTap: () => _info(
           context,
           title: 'Privacy',
-          text: 'Off by default. Nothing is sent until an analytics backend is configured.',
+          text: 'Off by default. This version sends no analytics.',
           extra: Consumer(
             builder: (context, ref, _) => _ToggleRow(
               k: 1,
@@ -378,9 +392,13 @@ class _Section extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(13 * k, 23 * k, 13 * k, 3 * k),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18 * k),
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors),
-            border: Border.all(color: Colors.white, width: 2.2 * k),
-            boxShadow: [BoxShadow(color: edge, offset: Offset(0, 2.5 * k))],
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: toneSurfaces(colors),
+            ),
+            border: Border.all(color: toneRim(Colors.white), width: 2.2 * k),
+            boxShadow: [BoxShadow(color: toneSurface(edge), offset: Offset(0, 2.5 * k))],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -487,7 +505,7 @@ class _SliderRow extends StatelessWidget {
     height: 39 * k,
     child: Row(
       children: [
-        Icon(icon, color: tint, size: 28 * k),
+        Icon(icon, color: toneInk(tint), size: 28 * k),
         SizedBox(width: 13 * k),
         SizedBox(
           width: labelWidth,
@@ -497,14 +515,14 @@ class _SliderRow extends StatelessWidget {
           child: SliderTheme(
             data: SliderThemeData(
               trackHeight: 10 * k,
-              activeTrackColor: _green,
-              inactiveTrackColor: const Color(0x40505A6A),
+              activeTrackColor: _leaf,
+              inactiveTrackColor: toneInk(const Color(0x40505A6A)),
               trackShape: const RoundedRectSliderTrackShape(),
               tickMarkShape: SliderTickMarkShape.noTickMark,
               overlayShape: RoundSliderOverlayShape(overlayRadius: 16 * k),
               overlayColor: const Color(0x33FFC21E),
               thumbShape: _GoldThumb(11.5 * k),
-              valueIndicatorColor: _green,
+              valueIndicatorColor: _leaf,
             ),
             child: Slider(
               value: value.clamp(min, max),
@@ -567,7 +585,7 @@ class _ToggleRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.icon,
-    this.tint = _green,
+    this.tint = _leaf,
     this.compact = false,
   });
   final double k;
@@ -593,7 +611,7 @@ class _ToggleRow extends StatelessWidget {
           constraints: BoxConstraints(minHeight: (compact ? 28 : 39) * k),
           child: Row(
             children: [
-              if (icon != null) ...[Icon(icon, color: tint, size: 28 * k), SizedBox(width: 13 * k)],
+              if (icon != null) ...[Icon(icon, color: toneInk(tint), size: 28 * k), SizedBox(width: 13 * k)],
               Expanded(child: Text(label, style: _text((compact ? 13 : 15.5) * k))),
               SizedBox(width: 8 * k),
               AnimatedContainer(
@@ -656,7 +674,7 @@ class _ChoiceRow<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = Row(
       children: [
-        Icon(icon, color: const Color(0xFF1140B8), size: 30 * k),
+        Icon(icon, color: toneInk(const Color(0xFF1140B8)), size: 30 * k),
         SizedBox(width: 11 * k),
         Expanded(
           child: Column(
@@ -666,7 +684,7 @@ class _ChoiceRow<T> extends StatelessWidget {
               if (hint != null)
                 Text(
                   hint!,
-                  style: _text(11 * k, weight: FontWeight.w700, color: const Color(0xFF3A4468)),
+                  style: _text(11 * k, weight: FontWeight.w700, color: toneInk(const Color(0xFF3A4468))),
                 ),
             ],
           ),
@@ -720,13 +738,13 @@ class _LinkButton extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 16 * k),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(21 * k),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, Color(0xFFE6F6F4)],
+          colors: [toneSurface(Colors.white), toneSurface(const Color(0xFFE6F6F4))],
         ),
-        border: Border.all(color: Colors.white, width: 1.5 * k),
-        boxShadow: [BoxShadow(color: const Color(0xFF7CBCC0), offset: Offset(0, 2 * k))],
+        border: Border.all(color: toneRim(Colors.white), width: 1.5 * k),
+        boxShadow: [BoxShadow(color: toneSurface(const Color(0xFF7CBCC0)), offset: Offset(0, 2 * k))],
       ),
       child: Row(
         children: [
