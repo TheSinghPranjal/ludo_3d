@@ -198,52 +198,57 @@ class _ModeCard extends StatelessWidget {
             SizedBox(width: 108 * k, height: height * 0.82, child: art),
             SizedBox(width: 12 * k),
             Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w900,
-                        fontSize: 25 * k,
-                        color: ink,
-                        height: 1.15,
-                        shadows: const [Shadow(color: Colors.white, offset: Offset(0, 1.5))],
+              child: ShrinkToFit(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.w900,
+                          fontSize: 25 * k,
+                          color: ink,
+                          height: 1.15,
+                          shadows: const [Shadow(color: Colors.white, offset: Offset(0, 1.5))],
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(height: 4 * k),
-                  for (final (icon, text) in lines)
-                    Padding(
-                      padding: EdgeInsets.only(top: 3 * k),
-                      child: Row(
-                        children: [
-                          Icon(icon, size: 19 * k, color: ink),
-                          SizedBox(width: 10 * k),
-                          Expanded(
-                            child: Text(
-                              text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Nunito',
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15.5 * k,
-                                color: ink,
-                                height: 1.2,
+                    SizedBox(height: 4 * k),
+                    for (final (icon, text) in lines)
+                      Padding(
+                        padding: EdgeInsets.only(top: 3 * k),
+                        child: Row(
+                          children: [
+                            Icon(icon, size: 19 * k, color: ink),
+                            SizedBox(width: 10 * k),
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  text,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: 'Nunito',
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15.5 * k,
+                                    color: ink,
+                                    height: 1.2,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             // Arrow chip.

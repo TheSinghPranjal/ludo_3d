@@ -83,6 +83,8 @@ void main() {
   }
   screens['game_ipad'] = screens['game']!;
   screens['home_ipad'] = () => const HomeScreen();
+  screens['home_resume'] = () => const HomeScreen();
+  screens['home_resume_ipad'] = () => const HomeScreen();
   screens['pass_play'] = () => const MatchSetupScreen(mode: MatchMode.passAndPlay);
   screens['match_setup_ipad'] = () => const MatchSetupScreen(mode: MatchMode.vsComputer);
   screens['pass_play_ipad'] = () => const MatchSetupScreen(mode: MatchMode.passAndPlay);
@@ -98,6 +100,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         if (e.key.contains('records'))
           'stats.v1': '{"games":24,"wins":11,"captures":63,"sixes":140,"tokensHome":71}',
+        if (e.key.contains('resume')) 'savedMatch.v1': '{}',
         if (e.key == 'customize_dino') 'settings.v1': '{"characterId":"dinosaur"}',
       });
       final prefs = await SharedPreferences.getInstance();

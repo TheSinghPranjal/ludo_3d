@@ -224,8 +224,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final w = box.maxWidth, h = box.maxHeight;
       final stageW = w * 0.52;
       final stageH = stageW * 0.36;
-      // Space for "Drag to spin" + dots below the stage.
-      final footer = 58 * k;
+      // Space for "Drag to spin" (or the taller resume button) + dots below
+      // the stage's name plate.
+      final footer = (_saved != null ? 74 : 58) * k;
       final stageTop = math.max(0.0, h - footer - stageH);
       return Stack(
         clipBehavior: Clip.none,
@@ -301,53 +302,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _stageFooter(double k, String characterId) {
     const all = CharacterCatalog.all;
     final index = math.max(0, all.indexWhere((c) => c.id == characterId));
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        if (_saved != null)
-          Pressable(
-            onTap: _resume,
-            semanticLabel: 'Resume saved match',
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 14 * k, vertical: 4 * k),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFD232),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white, width: 2),
+    // The resume button is taller than the hint; shrink to the strip's height.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.bottomCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_saved != null)
+            Pressable(
+              onTap: _resume,
+              semanticLabel: 'Resume saved match',
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 14 * k, vertical: 4 * k),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD232),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.play_circle_fill_rounded, size: 20 * k, color: const Color(0xFF8E1A10)),
+                    SizedBox(width: 6 * k),
+                    Text(
+                      'Resume match',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15 * k, color: const Color(0xFF8E1A10)),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.play_circle_fill_rounded, size: 20 * k, color: const Color(0xFF8E1A10)),
-                  SizedBox(width: 6 * k),
-                  Text(
-                    'Resume match',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15 * k, color: const Color(0xFF8E1A10)),
-                  ),
-                ],
-              ),
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.touch_app_outlined,
+                  color: Colors.white,
+                  size: 22 * k,
+                  shadows: const [Shadow(color: Color(0xFF1E4D1C), blurRadius: 3)],
+                ),
+                SizedBox(width: 6 * k),
+                Text(
+                  'Drag to spin',
+                  style: outlinedText(17 * k, shadow: const Color(0xFF1E4D1C), weight: FontWeight.w800),
+                ),
+              ],
             ),
-          )
-        else
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.touch_app_outlined,
-                color: Colors.white,
-                size: 22 * k,
-                shadows: const [Shadow(color: Color(0xFF1E4D1C), blurRadius: 3)],
-              ),
-              SizedBox(width: 6 * k),
-              Text(
-                'Drag to spin',
-                style: outlinedText(17 * k, shadow: const Color(0xFF1E4D1C), weight: FontWeight.w800),
-              ),
-            ],
-          ),
-        SizedBox(height: 10 * k),
-        _Dots(count: 4, active: (index * 4 / all.length).floor(), k: k),
-      ],
+          SizedBox(height: 10 * k),
+          _Dots(count: 4, active: (index * 4 / all.length).floor(), k: k),
+        ],
+      ),
     );
   }
 

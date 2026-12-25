@@ -381,38 +381,40 @@ class _ThemeCard extends StatelessWidget {
               ),
               SizedBox(width: 14 * k),
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        theme.name,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: 'Nunito',
-                          fontWeight: FontWeight.w900,
-                          fontSize: 19 * k,
-                          color: ink,
+                child: ShrinkToFit(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          theme.name,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: 'Nunito',
+                            fontWeight: FontWeight.w900,
+                            fontSize: 19 * k,
+                            color: ink,
+                          ),
                         ),
                       ),
-                    ),
-                    SizedBox(height: 3 * k),
-                    Text(
-                      themeDescription(theme.kind),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13 * k,
-                        color: ink,
-                        height: 1.25,
+                      SizedBox(height: 3 * k),
+                      Text(
+                        themeDescription(theme.kind),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Nunito',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13 * k,
+                          color: ink,
+                          height: 1.25,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               if (selected)

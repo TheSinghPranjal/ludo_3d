@@ -175,10 +175,12 @@ enum GameMenuResult { resume, restart, quit }
 Future<GameMenuResult?> showGameMenu(BuildContext context, {required LudoRules rules, String? quitLabel}) {
   return showModalBottomSheet<GameMenuResult>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: AppColors.meadow,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (context) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -29,6 +29,22 @@ TextStyle outlinedText(
   ],
 );
 
+/// Lays [child] out at the available width and shrinks it only when it would
+/// be taller than the available height (e.g. with a large system font).
+class ShrinkToFit extends StatelessWidget {
+  const ShrinkToFit({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: SizedBox(width: box.maxWidth, child: child),
+    ),
+  );
+}
+
 /// Press-to-shrink tap wrapper with the click sound.
 class Pressable extends ConsumerStatefulWidget {
   const Pressable({super.key, required this.child, required this.onTap, this.semanticLabel, this.tooltip});
