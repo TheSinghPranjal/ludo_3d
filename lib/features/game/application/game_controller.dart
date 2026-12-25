@@ -44,6 +44,8 @@ class GameController extends ChangeNotifier {
     GameState? resumeFrom,
     this.onStateCommitted,
     this.link,
+    this.turnSeconds = 30,
+    this.clockTick = const Duration(seconds: 1),
   })  : dice = dice ?? FairDiceRoller(),
         ai = ai ?? AiPlayer(engine),
         _state = resumeFrom ?? engine.newGame(config.seats, config.rules) {
@@ -66,6 +68,23 @@ class GameController extends ChangeNotifier {
   /// Wi-Fi match connection; null for a match played on this device only.
   final MatchLink? link;
   StreamSubscription<RemoteEvent>? _linkSub;
+
+  /// Time a human has for one roll and the move that follows. When it runs
+  /// out the game rolls and moves for them.
+  final int turnSeconds;
+
+  /// Length of one clock second (shortened by tests).
+  final Duration clockTick;
+  Timer? _clock;
+  int? _clockVersion;
+  int? _secondsLeft;
+  bool _timedOut = false;
+
+  /// Seconds left for the current human player; null when no clock runs.
+  int? get secondsLeft => _secondsLeft;
+
+  /// Freezes the turn clock while a local match is paused.
+  bool clockPaused = false;
   final List<RemoteEvent> _queue = [];
 
   /// True while waiting for input or a remote event (nothing animating).
@@ -275,6 +294,43 @@ class GameController extends ChangeNotifier {
     _notify();
   }
 
+  // ---------------------------------------------------------------------------
+  // Turn clock
+
+  /// Starts a fresh countdown, unless one already runs for this very roll.
+  void _startClock() {
+    if (_clockVersion == _state.version && _secondsLeft != null) return;
+    _stopClock();
+    _clockVersion = _state.version;
+    _secondsLeft = turnSeconds;
+    _clock = Timer.periodic(clockTick, (_) => _tickClock());
+  }
+
+  void _stopClock() {
+    _clock?.cancel();
+    _clock = null;
+    _clockVersion = null;
+    _secondsLeft = null;
+    _timedOut = false;
+  }
+
+  void _tickClock() {
+    if (clockPaused || _disposed) return;
+    _secondsLeft = _secondsLeft! - 1;
+    if (_secondsLeft! > 0) return _notify();
+    _clock?.cancel();
+    _timedOut = true;
+    _showBanner('Time up! Auto-playing for ${current.seat.name}', color: current.color);
+    // Only the authority acts, for every seat; other devices replay it. If
+    // something is animating, [_offerSelection] picks the timeout up.
+    if (!_authority || !_idle) return;
+    _idle = false;
+    _inputLocked = true;
+    renderer.setSelectableTokens(const {});
+    _notify();
+    unawaited(phase == GamePhase.waitingForRoll ? _roll() : _move(engine.timeoutMove(_state).token));
+  }
+
   Future<void> _wait(Duration d) => Future<void>.delayed(d);
 
   Future<void> _beginTurn({bool announce = true}) async {
@@ -290,10 +346,12 @@ class GameController extends ChangeNotifier {
 
     switch (_driverFor(player.seat)) {
       case _Driver.ai:
+        _stopClock();
         await _wait(animation.aiThink);
         if (_disposed) return;
         return _roll();
       case _Driver.remote:
+        _startClock();
         _notify();
         return _settle();
       case _Driver.human:
@@ -308,6 +366,9 @@ class GameController extends ChangeNotifier {
     _lastHumanColor = player.color;
     if (needsHandover) {
       _awaitingHandover = player.color;
+      _stopClock(); // starts once the next player has the device
+    } else if (_awaitingHandover == null) {
+      _startClock();
     }
     _inputLocked = false;
     _notify();
@@ -318,6 +379,7 @@ class GameController extends ChangeNotifier {
   void confirmHandover() {
     if (_awaitingHandover == null) return;
     _awaitingHandover = null;
+    _startClock();
     _notify();
   }
 
@@ -369,7 +431,7 @@ class GameController extends ChangeNotifier {
     }
 
     if (result.forfeitedThreeSixes) {
-      _showBanner('Three sixes — turn lost', color: player.color);
+      _showBanner('Three sixes! ${player.seat.name} loses the turn', color: player.color);
       await _wait(animation.scaled(900));
       machine
         ..transition(GamePhase.switchingTurn)
@@ -396,7 +458,17 @@ class GameController extends ChangeNotifier {
 
   Future<void> _offerSelection() async {
     final moves = _state.legalMoves;
-    switch (_driverFor(current.seat)) {
+    final driver = _driverFor(current.seat);
+    if (driver == _Driver.ai) {
+      _stopClock();
+    } else if (_timedOut && _authority) {
+      await _wait(animation.scaled(420));
+      if (_disposed) return;
+      return _move(engine.timeoutMove(_state).token);
+    } else if (_secondsLeft == null) {
+      _startClock(); // resumed or resynced in the middle of a turn
+    }
+    switch (driver) {
       case _Driver.ai:
         await _wait(animation.scaled(260));
         if (_disposed) return;
@@ -488,7 +560,11 @@ class GameController extends ChangeNotifier {
     }
     machine.transition(GamePhase.checkingHome);
     if (result.finishedToken && result.winner == null) {
-      _showBanner('Home!', color: result.move.token.color);
+      final name = result.state.playerOf(result.move.token.color).seat.name;
+      _showBanner(
+        result.extraTurn ? 'Token home! $name rolls again' : 'Token home!',
+        color: result.move.token.color,
+      );
     }
 
     if (result.winner != null) {
@@ -512,6 +588,7 @@ class GameController extends ChangeNotifier {
   }
 
   Future<void> _finish() async {
+    _stopClock();
     _inputLocked = true;
     if (machine.phase != GamePhase.gameFinished) machine.reset(GamePhase.gameFinished);
     if (_finishFired) return;
@@ -530,6 +607,7 @@ class GameController extends ChangeNotifier {
     _disposed = true;
     _linkSub?.cancel();
     _bannerTimer?.cancel();
+    _clock?.cancel();
     _finished.close();
     super.dispose();
   }

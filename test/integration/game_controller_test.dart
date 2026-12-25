@@ -78,6 +78,8 @@ GameController makeController({
   MatchMode mode = MatchMode.vsComputer,
   bool autoMove = false,
   bool privacy = true,
+  int turnSeconds = 30,
+  Duration clockTick = const Duration(seconds: 1),
 }) =>
     GameController(
       config: MatchConfig(mode: mode, seats: seats, rules: LudoRules.classic),
@@ -89,6 +91,8 @@ GameController makeController({
       animation: fast,
       autoMoveSingleOption: autoMove,
       passPlayPrivacy: privacy,
+      turnSeconds: turnSeconds,
+      clockTick: clockTick,
     );
 
 Future<void> pumpUntil(bool Function() done, {int maxIterations = 200000}) async {
@@ -182,6 +186,104 @@ void main() {
     c.confirmHandover();
     expect(c.canRoll, isTrue);
     c.dispose();
+  });
+
+  group('turn clock', () {
+    const tick = Duration(milliseconds: 5);
+
+    test('defaults to 30 seconds and rolls by itself when it runs out', () async {
+      final r = FakeRenderer();
+      final c = makeController(
+        seats: seats([PlayerColor.red, PlayerColor.yellow]),
+        renderer: r,
+        dice: ScriptedDiceRoller([3]),
+        clockTick: tick,
+      );
+      await c.start();
+      expect(c.secondsLeft, 30);
+      await pumpUntil(() => c.secondsLeft == 1);
+      expect(r.diceShown, isEmpty, reason: 'nothing happens before the time is up');
+      await pumpUntil(() => r.diceShown.isNotEmpty);
+      expect(c.banner?.text, contains('Time up'));
+      // Three is no release: the turn passes and the next player gets 30s.
+      await pumpUntil(() => c.canRoll && c.state.currentPlayer.color == PlayerColor.yellow);
+      expect(c.secondsLeft, 30);
+      c.dispose();
+    });
+
+    test('an unattended six also moves a token, then restarts the clock for the bonus roll', () async {
+      final r = FakeRenderer();
+      final c = makeController(
+        seats: seats([PlayerColor.red, PlayerColor.yellow]),
+        renderer: r,
+        dice: ScriptedDiceRoller([6, 1]),
+        turnSeconds: 4,
+        clockTick: tick,
+      );
+      await c.start();
+      await pumpUntil(() => r.moves.isNotEmpty && c.canRoll);
+      expect(c.state.playerOf(PlayerColor.red).tokens, [0, -1, -1, -1]);
+      expect(c.state.currentPlayer.color, PlayerColor.red);
+      expect(c.secondsLeft, greaterThan(0));
+      c.dispose();
+    });
+
+    test('running out while choosing a token moves one', () async {
+      final r = FakeRenderer();
+      final c = makeController(
+        seats: seats([PlayerColor.red, PlayerColor.yellow]),
+        renderer: r,
+        dice: ScriptedDiceRoller([6, 1]),
+        turnSeconds: 10,
+        clockTick: tick,
+      );
+      await c.start();
+      await c.requestRoll();
+      expect(c.canSelect, isTrue);
+      await pumpUntil(() => r.moves.isNotEmpty);
+      expect(r.moves.first.move.isRelease, isTrue);
+      expect(r.diceShown.first, 6);
+      c.dispose();
+    });
+
+    test('a paused match never plays for you; bots have no clock', () async {
+      final r = FakeRenderer();
+      final c = makeController(
+        seats: seats([PlayerColor.red, PlayerColor.yellow]),
+        renderer: r,
+        turnSeconds: 2,
+        clockTick: tick,
+      )..clockPaused = true;
+      await c.start();
+      await Future<void>.delayed(tick * 20);
+      expect(r.diceShown, isEmpty);
+      expect(c.secondsLeft, 2);
+      c.dispose();
+
+      final hold = FakeRenderer()..holdRoll = Completer<void>();
+      final bots = makeController(
+        seats: seats([PlayerColor.red, PlayerColor.yellow], controller: SeatController.ai),
+        renderer: hold,
+      );
+      unawaited(bots.start());
+      await pumpUntil(() => hold.diceShown.isNotEmpty);
+      expect(bots.secondsLeft, isNull);
+      bots.dispose();
+      hold.holdRoll!.complete();
+    });
+
+    test('timeout move prefers capture, then home, then leaving base', () {
+      GameState rolled(List<int> red, int dice, {List<int> yellow = const [-1, -1, -1, -1]}) => engine
+          .applyRoll(place(newGame(colors: [PlayerColor.red, PlayerColor.yellow]),
+              {PlayerColor.red: red, PlayerColor.yellow: yellow}), dice)
+          .state;
+      final finish = geometry.finishProgress;
+      // Yellow at progress 31 stands on red's square 5 (26 + 31 - 52).
+      expect(engine.timeoutMove(rolled([10, 3, finish - 2, -1], 2, yellow: [31, -1, -1, -1])).token.index, 1);
+      expect(engine.timeoutMove(rolled([10, 3, finish - 6, -1], 6)).token.index, 2);
+      expect(engine.timeoutMove(rolled([10, 3, -1, -1], 6)).token.index, 2);
+      expect(engine.timeoutMove(rolled([10, 3, -1, -1], 4)).token.index, 0);
+    });
   });
 
   test('resuming a saved state mid-selection restores highlights', () async {

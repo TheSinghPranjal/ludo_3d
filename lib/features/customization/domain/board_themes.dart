@@ -142,7 +142,7 @@ class DiceSkin {
   final int pip;
   final int? edge;
 
-  static const classic = DiceSkin(id: 'classic', name: 'Classic', body: 0xFFFDFDFB, pip: 0xFFD9463E);
+  static const classic = DiceSkin(id: 'classic', name: 'Classic', body: 0xFFFDFDFB, pip: 0xFF1A52CC);
   static const golden = DiceSkin(id: 'golden', name: 'Golden', body: 0xFFF2C14E, pip: 0xFF5A3A0A);
   static const wooden = DiceSkin(id: 'wooden', name: 'Wooden', body: 0xFFC08A55, pip: 0xFF3D2412);
   static const ice = DiceSkin(id: 'ice', name: 'Ice', body: 0xFFCDEBFA, pip: 0xFF2C6FA8);

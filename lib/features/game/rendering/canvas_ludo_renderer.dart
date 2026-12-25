@@ -39,6 +39,9 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
   final Map<TokenRef, TokenActor> _actors = {};
   final List<SceneNode> _clouds = [];
   SceneNode? _dice;
+
+  /// Blinks over the yard of whoever's turn it is.
+  SceneNode? _yardGlow;
   PlayerColor? _diceColor;
   bool _loaded = false;
   bool _disposed = false;
@@ -50,6 +53,7 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
   Size _fitSize = Size.zero;
   EdgeInsets _insets = EdgeInsets.zero;
   double _shake = 0;
+  bool _won = false;
 
   /// Victory/capture camera adjustments (blended onto the fitted camera).
   double _camDistanceFactor = 1;
@@ -72,6 +76,11 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
       };
 
   static const double kElevation = 0.84;
+
+  /// Steepest view used when the screen has height to spare. Beyond this the
+  /// characters' faces are hard to see.
+  static const double kMaxElevation = 1.06;
+  double _fitElevation = kElevation;
 
   /// Edge length; fits between the four parked tokens of a base.
   static const double kDiceSize = 1.0;
@@ -145,6 +154,11 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
         scene.root.add(actor.root);
       }
     }
+
+    // Turn highlight, in a layer above the board and below the characters.
+    _yardGlow = SceneNode(name: 'yardGlow', mesh: BoardBuilder.yardGlow(), layer: RenderLayer.sky, unlit: true)
+      ..visible = false;
+    scene.root.add(_yardGlow!);
 
     // Dice
     _dice = SceneNode(name: 'dice', mesh: DiceBuilder.build(setup.diceSkin, size: kDiceSize), shadowRadius: 0.52)
@@ -237,7 +251,15 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
       }
     });
     _diceColor ??= state.currentPlayer.color;
-    if (_dice != null && !tweens.isAnimating) _dice!.position.setFrom(_diceRest(_diceColor!));
+    if (_dice != null && !tweens.isAnimating) {
+      _dice!.position.setFrom(_diceRest(_diceColor!));
+      // A match resumed (or resynced) after a roll shows that roll.
+      final value = state.diceValue;
+      if (value != null && DiceBuilder.topValue(_dice!.rotation) != value) {
+        _dice!.rotation =
+            Quaternion.axisAngle(Vector3(0, 1, 0), camera.azimuth + _restYaw) * DiceBuilder.faceUp(value);
+      }
+    }
     _requestFrame();
   }
 
@@ -384,6 +406,8 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
 
   @override
   Future<void> playVictory(PlayerColor color) async {
+    _won = true;
+    _yardGlow?.visible = false;
     final homeCentre = _cellPos(CellId.home(color));
     _effects.confetti(Vector3.zero());
     final d0 = _camDistanceFactor;
@@ -505,20 +529,39 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
 
     camera.ndcOffsetY = 0;
     camera.target = Vector3.zero();
-    var lo = 8.0, hi = 90.0;
-    for (var i = 0; i < 24; i++) {
-      final mid = (lo + hi) / 2;
-      camera.distance = mid;
-      camera.update(size);
-      final b = bounds();
-      if (b.width <= availW && b.height <= availH) {
-        hi = mid;
-      } else {
-        lo = mid;
+
+    /// Closest distance at which the board fits, seen from [elevation].
+    double closest(double elevation) {
+      camera.elevation = elevation;
+      var lo = 8.0, hi = 90.0;
+      for (var i = 0; i < 24; i++) {
+        final mid = (lo + hi) / 2;
+        camera.distance = mid;
+        camera.update(size);
+        final b = bounds();
+        if (b.width <= availW && b.height <= availH) {
+          hi = mid;
+        } else {
+          lo = mid;
+        }
       }
+      camera.distance = hi;
+      camera.update(size);
+      return hi;
     }
-    camera.distance = hi;
-    camera.update(size);
+
+    // Once the board spans the full width, looking down more steeply is what
+    // makes it larger: tilt until it fills the free height too.
+    var elevation = kElevation;
+    var hi = closest(elevation);
+    while (elevation + 0.02 <= kMaxElevation && bounds().height < availH - 2) {
+      final next = closest(elevation + 0.02);
+      if (bounds().width < availW - 2) break; // height is now the limit
+      elevation += 0.02;
+      hi = next;
+    }
+    hi = closest(elevation);
+    _fitElevation = elevation;
     // Centre vertically within the available area.
     final desired = (availTop + availBottom) / 2;
     for (var i = 0; i < 3; i++) {
@@ -542,7 +585,7 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
     camera
       ..distance = _fitDistance / _zoom * _camDistanceFactor
       ..target = _camTargetOffset + Vector3(shakeX, 0, 0)
-      ..elevation = kElevation + _camElevationOffset;
+      ..elevation = _fitElevation + _camElevationOffset;
     // Fog follows the camera so the board itself is never washed out.
     scene.lighting
       ..fogStart = _fitDistance * 1.15
@@ -565,6 +608,15 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
     if (_shake > 0) _shake = math.max(0, _shake - dt);
     for (final a in _actors.values) {
       a.update(dt, _time);
+      a.faceCamera(camera.azimuth, camera.elevation, lean: camera.elevation - kElevation);
+    }
+    final glow = _yardGlow, turn = _diceColor;
+    if (glow != null && turn != null && !_won) {
+      final centre = ClassicBoardGeometry.gridToWorld(geometry.baseCentre(turn));
+      glow
+        ..visible = true
+        ..position.setValues(centre.x, 0, centre.z)
+        ..opacity = 0.5 + 0.5 * math.sin(_time * 2 * math.pi);
     }
     final right = Vector3(math.cos(camera.azimuth), 0, -math.sin(camera.azimuth));
     for (final c in _clouds) {

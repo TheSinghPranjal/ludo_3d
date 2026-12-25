@@ -28,7 +28,10 @@ class TokenActor {
     body = SceneNode(name: 'body', mesh: meshes.body, position: Vector3(0, kPedestalHeight, 0));
     eyes = SceneNode(name: 'eyes', mesh: meshes.eyes, position: Vector3(0, meshes.eyeY, 0));
     body.add(eyes);
+    pointer = SceneNode(name: 'pointer', mesh: _pointerMesh, layer: RenderLayer.overlay, unlit: true, doubleSided: true)
+      ..visible = false;
     root
+      ..add(pointer)
       ..add(ring)
       ..add(pedestal)
       ..add(body);
@@ -39,6 +42,37 @@ class TokenActor {
   final SceneNode root;
   final Mesh ringMesh;
   late final SceneNode ring;
+
+  /// Bobbing arrow above a token that can be moved.
+  late final SceneNode pointer;
+
+  static final Mesh _pointerMesh = _buildPointer();
+  static Mesh _buildPointer() {
+    // Flat arrow in the XY plane with its tip at the origin; [faceCamera]
+    // keeps it turned to the camera.
+    final m = MeshBuilder();
+    final out = Vector3(0, 0, 1);
+    void arrow(double z, double tip, double w, double top, int color) {
+      final b = Vector3(w, top, z);
+      m.quad(Vector3(0, tip, z), b, Vector3(-w, top, z), Vector3(-w, top, z), color, outward: out);
+    }
+
+    arrow(0, 0, 0.23, 0.34, 0xFF0E2A80);
+    m.withPriority(4, () => arrow(0.005, 0.065, 0.165, 0.305, 0xFFFFD21E));
+    return m.build();
+  }
+
+  /// Leans the character back by [lean] radians so its face stays visible in
+  /// steep views, and turns the arrow to the camera. Call after [update].
+  void faceCamera(double azimuth, double elevation, {double lean = 0}) {
+    if (lean > 0) {
+      final right = Vector3(math.cos(azimuth), 0, -math.sin(azimuth));
+      body.rotation = Quaternion.axisAngle(right, -lean) * body.rotation;
+    }
+    if (!pointer.visible) return;
+    pointer.rotation = Quaternion.axisAngle(Vector3(0, 1, 0), azimuth) *
+        Quaternion.axisAngle(Vector3(1, 0, 0), -elevation);
+  }
   late final SceneNode pedestal;
   late final SceneNode body;
   late final SceneNode eyes;
@@ -90,6 +124,8 @@ class TokenActor {
 
     // Selection ring + pedestal glow.
     ring.visible = selectable;
+    pointer.visible = selectable && !busy;
+    pointer.position.y = 1.02 + 0.06 * math.sin(time * 5.5);
     if (selectable) {
       final pulse = 0.5 + 0.5 * math.sin(time * 6);
       ring.opacity = 0.55 + 0.45 * pulse;

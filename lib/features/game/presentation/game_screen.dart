@@ -20,6 +20,7 @@ import '../rendering/ludo_board_renderer.dart';
 import '../../home/presentation/widgets/home_components.dart';
 import 'game_hud.dart';
 import 'game_overlays.dart';
+import 'turn_dice.dart';
 
 /// The match screen: full-bleed 3D scene with Flutter HUD overlays.
 class GameScreen extends ConsumerStatefulWidget {
@@ -91,12 +92,16 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     _boot(settings, anim);
   }
 
+  late final _diceSkin = DiceSkin.byId(
+    widget.link != null ? ref.read(settingsProvider).diceSkinId : widget.config.diceSkinId,
+  );
+
   Future<void> _boot(AppSettings settings, AnimationConfig anim) async {
     await _renderer.load(
       RenderSetup(
         seats: widget.config.seats,
         theme: BoardThemes.byId(widget.config.themeId),
-        diceSkin: DiceSkin.byId(widget.link != null ? settings.diceSkinId : widget.config.diceSkinId),
+        diceSkin: _diceSkin,
         quality: settings.quality,
         viewColor: _controller.localColor ?? widget.config.viewColor,
         animation: anim,
@@ -132,8 +137,10 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     final audio = _audio;
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       audio.pauseMusic();
+      if (widget.link == null) _controller.clockPaused = true;
     } else if (state == AppLifecycleState.resumed) {
       audio.resumeMusic();
+      if (ModalRoute.of(context)?.isCurrent ?? true) _controller.clockPaused = false;
     }
   }
 
@@ -175,12 +182,15 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
 
   Future<void> _openMenu() async {
     final link = widget.link;
+    // A match on this device pauses; a Wi-Fi match goes on for the others.
+    _controller.clockPaused = link == null;
     final result = await showGameMenu(
       context,
       rules: widget.config.rules,
       quitLabel: link == null ? null : (link.isAuthority ? 'End match' : 'Leave match'),
     );
     if (!mounted) return;
+    _controller.clockPaused = false;
     if (result == GameMenuResult.quit) {
       if (link != null) {
         _leftByMenu = true;
@@ -199,8 +209,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     final pad = MediaQuery.paddingOf(context);
     // HUD heights used to fit the board between the panels.
     final u = _Hud.scaleFor(MediaQuery.sizeOf(context));
-    final rows = (widget.config.seats.length / 2).ceil();
-    _renderer.setViewportInsets(EdgeInsets.only(top: pad.top + (rows * 68 + 66) * u, bottom: pad.bottom + 138 * u));
+    _renderer.setViewportInsets(EdgeInsets.only(top: pad.top + 68 * u, bottom: pad.bottom + 146 * u));
     final theme = BoardThemes.byId(widget.config.themeId);
 
     return PopScope(
@@ -224,6 +233,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
               builder: (context, _) => _Hud(
                 controller: _controller,
                 finish: _engine.finish,
+                diceSkin: _diceSkin,
                 onMenu: _openMenu,
                 onEmote: _sendEmote,
                 emote: _emote,
@@ -237,7 +247,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
                     : Positioned(
                         left: 16,
                         right: 16,
-                        top: pad.top + 150,
+                        top: pad.top + 72 * u,
                         child: Center(
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -298,6 +308,7 @@ class _Hud extends StatelessWidget {
   const _Hud({
     required this.controller,
     required this.finish,
+    required this.diceSkin,
     required this.onMenu,
     required this.onEmote,
     required this.emote,
@@ -305,6 +316,7 @@ class _Hud extends StatelessWidget {
 
   final GameController controller;
   final int finish;
+  final DiceSkin diceSkin;
   final VoidCallback onMenu;
   final ValueChanged<String> onEmote;
   final String? emote;
@@ -348,9 +360,8 @@ class _Hud extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: Column(
         children: [
-          // ---- Top: menu + all players ----
+          // ---- Top: menu + whose turn it is ----
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Pressable(
                 onTap: onMenu,
@@ -376,36 +387,15 @@ class _Hud extends StatelessWidget {
                   child: const Icon(Icons.menu_rounded, size: 30, color: Color(0xFF1B2A5C)),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 6),
               Expanded(
-                child: Column(
-                  children: [
-                    for (var r = 0; r < s.players.length; r += 2) ...[
-                      if (r > 0) const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          for (var i = r; i < r + 2; i++) ...[
-                            if (i > r) const SizedBox(width: 10),
-                            Expanded(
-                              child: i < s.players.length
-                                  ? PlayerPanel(
-                                      player: s.players[i],
-                                      active: s.players[i].color == current.color && !s.isFinished,
-                                      finishProgress: finish,
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ],
+                child: Center(
+                  child: _StatusBanner(text: status, color: color),
                 ),
               ),
+              const SizedBox(width: 60), // keeps the banner centred
             ],
           ),
-          const SizedBox(height: 14),
-          _StatusBanner(text: status, color: color),
           Expanded(
             child: Align(
               alignment: const Alignment(0, -0.35),
@@ -423,7 +413,7 @@ class _Hud extends StatelessWidget {
             children: [
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
-                padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                padding: const EdgeInsets.fromLTRB(10, 4, 8, 4),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
                   gradient: const LinearGradient(
@@ -474,7 +464,7 @@ class _Hud extends StatelessWidget {
                             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22, color: Color(0xFF14213D)),
                           ),
                           Text(
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             '${current.color.label} · Home ${current.finishedCount(finish)}/4'
                             '${controller.lastDice != null ? ' · rolled ${controller.lastDice}' : ''}',
@@ -489,11 +479,14 @@ class _Hud extends StatelessWidget {
                     ),
                     _EmoteButton(onEmote: onEmote),
                     const SizedBox(width: 6),
-                    DiceButton(
+                    TurnDice(
                       value: controller.lastDice,
                       enabled: controller.canRoll,
                       onTap: controller.requestRoll,
-                      color: color,
+                      rolling: controller.phase == GamePhase.rollingDice,
+                      skin: diceSkin,
+                      secondsLeft: controller.secondsLeft,
+                      totalSeconds: controller.turnSeconds,
                     ),
                   ],
                 ),

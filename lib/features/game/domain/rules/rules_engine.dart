@@ -327,6 +327,17 @@ class RulesEngine {
     );
   }
 
+  /// The move played for someone who ran out of time: a capture if there is
+  /// one, else a token reaching home, else one leaving base, else the first
+  /// movable token.
+  Move timeoutMove(GameState s) {
+    final moves = s.legalMoves;
+    return moves.where((m) => applyMove(s, m.token).captured.isNotEmpty).firstOrNull ??
+        moves.where((m) => m.to == finish).firstOrNull ??
+        moves.where((m) => m.isRelease).firstOrNull ??
+        moves.first;
+  }
+
   /// Players ranked by finished tokens, then total progress (for results).
   List<PlayerState> standings(GameState s) {
     int score(PlayerState p) => p.tokens.fold(0, (a, t) => a + (t < 0 ? 0 : t + 1));

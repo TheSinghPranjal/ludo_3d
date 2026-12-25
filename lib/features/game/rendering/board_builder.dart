@@ -176,6 +176,26 @@ class BoardBuilder {
     return nodes;
   }
 
+  /// Pale frame matching a yard's coloured border, with a golden rim that
+  /// fades outwards. Drawn unlit and pulsed by the renderer.
+  static Mesh yardGlow() {
+    final m = MeshBuilder();
+    void frame(double inner, double outer, double y, int color) {
+      final up = Vector3(0, 1, 0);
+      for (final s in [-1.0, 1.0]) {
+        m.quad(Vector3(-outer, y, s * inner), Vector3(outer, y, s * inner), Vector3(outer, y, s * outer),
+            Vector3(-outer, y, s * outer), color, outward: up);
+        m.quad(Vector3(s * inner, y, -inner), Vector3(s * inner, y, inner), Vector3(s * outer, y, inner),
+            Vector3(s * outer, y, -inner), color, outward: up);
+      }
+    }
+
+    frame(2.15, 2.72, 0.19, 0x66FFFFFF);
+    frame(2.72, 2.86, 0.19, 0xFFFFF3A0);
+    frame(2.86, 3.0, 0.15, 0x99FFE03A);
+    return m.build();
+  }
+
   /// Golden crown with jewelled points, readable from every side.
   static void _crown(MeshBuilder m) {
     const gold = 0xFFFFD63C, deep = 0xFFF5A50F, points = 8;

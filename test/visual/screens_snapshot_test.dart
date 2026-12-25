@@ -21,6 +21,8 @@ import 'package:ludo_3d/features/game/presentation/game_screen.dart';
 import 'package:ludo_3d/features/game/presentation/match_setup_screen.dart';
 import 'package:ludo_3d/features/home/presentation/home_screen.dart';
 import 'package:ludo_3d/features/home/presentation/mode_select_screen.dart';
+import 'package:ludo_3d/features/game/domain/board_geometry/classic_board.dart';
+import 'package:ludo_3d/features/game/domain/rules/rules_engine.dart';
 import 'package:ludo_3d/features/leaderboard/presentation/leaderboard_screen.dart';
 import 'package:ludo_3d/features/profile/presentation/profile_screen.dart';
 import 'package:ludo_3d/features/settings/presentation/settings_screen.dart';
@@ -69,6 +71,16 @@ void main() {
     screens['leaderboard_records$suffix'] = () => const LeaderboardScreen();
     screens['profile$suffix'] = () => const ProfileScreen();
   }
+  // Waiting for the player to pick a token, with the arrows and turn clock.
+  for (final suffix in ['', '_ipad']) {
+    screens['game_select$suffix'] = () {
+      final config = (screens['game']!() as GameScreen).config;
+      final engine = RulesEngine(ClassicBoardGeometry());
+      final s = engine.newGame(config.seats, config.rules);
+      final players = [s.players.first.copyWith(tokens: [4, 17, -1, -1]), ...s.players.skip(1)];
+      return GameScreen(config: config, resumeState: engine.applyRoll(s.copyWith(players: players), 6).state);
+    };
+  }
   screens['game_ipad'] = screens['game']!;
   screens['home_ipad'] = () => const HomeScreen();
   screens['pass_play'] = () => const MatchSetupScreen(mode: MatchMode.passAndPlay);
@@ -103,7 +115,8 @@ void main() {
       // Let async portraits / images resolve.
       for (var i = 0; i < (e.key.startsWith('game') ? 40 : 6); i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
-        await tester.pump(const Duration(milliseconds: 16));
+        // Game frames add up to a moment when the turn highlight is lit.
+        await tester.pump(Duration(milliseconds: e.key.startsWith('game') ? 26 : 16));
       }
       for (final el in find.byType(Image).evaluate()) {
         await tester.runAsync(() => precacheImage((el.widget as Image).image, el));

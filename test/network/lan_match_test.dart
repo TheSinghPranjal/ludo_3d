@@ -44,7 +44,8 @@ Future<void> until(bool Function() done, {Duration timeout = const Duration(seco
   }
 }
 
-GameController controllerFor(MatchConfig config, GameState state, MatchLink link, {DiceRoller? dice}) =>
+GameController controllerFor(MatchConfig config, GameState state, MatchLink link,
+        {DiceRoller? dice, int turnSeconds = 30, Duration clockTick = const Duration(seconds: 1)}) =>
     GameController(
       config: config,
       engine: RulesEngine(geometry),
@@ -56,6 +57,8 @@ GameController controllerFor(MatchConfig config, GameState state, MatchLink link
       autoMoveSingleOption: true,
       resumeFrom: state,
       link: link,
+      turnSeconds: turnSeconds,
+      clockTick: clockTick,
     );
 
 /// Plays like an impatient human on every device: roll and pick the first
@@ -101,6 +104,31 @@ void main() {
     for (final x in [a, b]) {
       x.dispose();
     }
+  });
+
+  test('host plays for a Wi-Fi guest who runs out of time', () async {
+    final host = await openHost();
+    addTearDown(host.close);
+    final guest = await join(host, 'Asha');
+    final started = guest.starts.first;
+    guest.setReady(true);
+    await until(() => host.lobby.canStart);
+    final hostLink = host.startMatch(RulesEngine(geometry));
+    final start = await started;
+    const tick = Duration(milliseconds: 20);
+    final hostC = controllerFor(hostLink.config, hostLink.state, hostLink,
+        dice: ScriptedDiceRoller([2, 6, 3]), turnSeconds: 5, clockTick: tick);
+    final guestC = controllerFor(start.config, start.state, start.link, turnSeconds: 5, clockTick: tick);
+    unawaited(hostC.start());
+    unawaited(guestC.start());
+    // Nobody touches anything: host rolls 2, guest is given a 6 and a release.
+    final color = guestC.localColor!;
+    bool released(GameController c) => c.state.playerOf(color).tokens.any((t) => t >= 0);
+    await until(() => released(hostC) && released(guestC), timeout: const Duration(seconds: 10));
+    await until(() => hostC.state.version == guestC.state.version, timeout: const Duration(seconds: 10));
+    hostC.dispose();
+    guestC.dispose();
+    guest.dispose();
   });
 
   test('full match over Wi-Fi: every device ends with the identical game', () async {
