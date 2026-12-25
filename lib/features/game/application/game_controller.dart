@@ -121,6 +121,13 @@ class GameController extends ChangeNotifier {
   final StreamController<PlayerColor> _finished = StreamController.broadcast();
   Stream<PlayerColor> get onFinished => _finished.stream;
 
+  final StreamController<PlayerColor> _placed = StreamController.broadcast();
+
+  /// A player got every token home while others still play on.
+  Stream<PlayerColor> get onPlaced => _placed.stream;
+
+  static String placeLabel(int place) => const ['1st', '2nd', '3rd', '4th'][place - 1];
+
   PlayerState get current => _state.currentPlayer;
   bool get isLocalHumanTurn => !_state.isFinished && _driverFor(current.seat) == _Driver.human;
 
@@ -559,7 +566,7 @@ class GameController extends ChangeNotifier {
       _showBanner('${result.move.token.color.label} captured!', color: result.move.token.color);
     }
     machine.transition(GamePhase.checkingHome);
-    if (result.finishedToken && result.winner == null) {
+    if (result.finishedToken && result.place == null) {
       final name = result.state.playerOf(result.move.token.color).seat.name;
       _showBanner(
         result.extraTurn ? 'Token home! $name rolls again' : 'Token home!',
@@ -567,10 +574,23 @@ class GameController extends ChangeNotifier {
       );
     }
 
-    if (result.winner != null) {
+    if (result.state.isFinished) {
       machine.transition(GamePhase.gameFinished);
       _notify();
       return _finish();
+    }
+    if (result.place != null) {
+      final color = result.move.token.color;
+      final seat = result.state.playerOf(color).seat;
+      _placed.add(color);
+      audio.play(Sfx.victory);
+      _showBanner(
+        result.place == 1 ? '${seat.name} wins! Playing on for 2nd' : '${seat.name} finishes ${placeLabel(result.place!)}!',
+        color: color,
+        duration: const Duration(milliseconds: 3000),
+      );
+      await renderer.celebratePlace(color);
+      if (_disposed) return;
     }
     if (result.extraTurn) {
       machine.transition(GamePhase.waitingForRoll);
@@ -609,6 +629,7 @@ class GameController extends ChangeNotifier {
     _bannerTimer?.cancel();
     _clock?.cancel();
     _finished.close();
+    _placed.close();
     super.dispose();
   }
 }

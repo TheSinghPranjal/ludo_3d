@@ -81,6 +81,27 @@ void main() {
       return GameScreen(config: config, resumeState: engine.applyRoll(s.copyWith(players: players), 6).state);
     };
   }
+  // Two players are done; the other two play for third place.
+  for (final suffix in ['', '_ipad']) {
+    screens['game_places$suffix'] = () {
+      final config = (screens['game']!() as GameScreen).config;
+      final engine = RulesEngine(ClassicBoardGeometry());
+      final s = engine.newGame(config.seats, config.rules);
+      final home = List.filled(4, engine.finish);
+      return GameScreen(
+        config: config,
+        resumeState: s.copyWith(
+          players: [
+            for (final p in s.players)
+              p.color == PlayerColor.green || p.color == PlayerColor.blue ? p.copyWith(tokens: home) : p,
+          ],
+          finishOrder: [PlayerColor.blue, PlayerColor.green],
+        ),
+      );
+    };
+  }
+  screens['game_menu'] = screens['game']!;
+  screens['game_menu_ipad'] = screens['game']!;
   screens['game_ipad'] = screens['game']!;
   screens['home_ipad'] = () => const HomeScreen();
   screens['home_resume'] = () => const HomeScreen();
@@ -123,6 +144,10 @@ void main() {
       }
       for (final el in find.byType(Image).evaluate()) {
         await tester.runAsync(() => precacheImage((el.widget as Image).image, el));
+      }
+      if (e.key.startsWith('game_menu')) {
+        await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.pump();
       }
       await tester.pump(const Duration(milliseconds: 500));
       await tester.runAsync(() async {

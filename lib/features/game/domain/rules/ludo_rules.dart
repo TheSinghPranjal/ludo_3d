@@ -102,6 +102,7 @@ class LudoRules {
         exactFinish ? 'Exact roll needed to finish' : 'Overshooting home still finishes',
         friendlyStacking ? 'Own tokens may share a square' : 'Own tokens may not share a square',
         if (blockades) 'Two same-colour tokens form an uncrossable blockade',
+        'After a win, the others play on until one player is left',
       ];
 
   Map<String, dynamic> toJson() => {

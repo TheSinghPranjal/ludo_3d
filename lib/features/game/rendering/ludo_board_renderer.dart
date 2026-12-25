@@ -57,6 +57,9 @@ abstract class LudoBoardRenderer implements Listenable {
 
   Future<void> celebrateSix(PlayerColor color);
 
+  /// Cheers for a player who got every token home while the match goes on.
+  Future<void> celebratePlace(PlayerColor color);
+
   Future<void> playVictory(PlayerColor color);
 
   /// Picking (screen coordinates in logical pixels).

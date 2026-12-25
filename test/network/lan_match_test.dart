@@ -169,7 +169,8 @@ void main() {
     expect(ref.isFinished, isTrue);
     for (final c in guestCs) {
       expect(c.state.version, ref.version);
-      expect(c.state.winner, ref.winner);
+      expect(c.state.finishOrder, ref.finishOrder);
+      expect(c.state.finishOrder.length, 4);
       expect([for (final p in c.state.players) p.tokens], [for (final p in ref.players) p.tokens]);
       expect([for (final h in c.state.history) '${h.color.name}${h.dice}${h.move?.token}'],
           [for (final h in ref.history) '${h.color.name}${h.dice}${h.move?.token}']);
@@ -279,7 +280,7 @@ void main() {
     expect(check(PlayerColor.red, st: rolled, roll: false, idx: 9), RejectReason.illegalMove);
     expect(check(PlayerColor.red, st: rolled, roll: false), RejectReason.illegalMove);
 
-    final over = rolled.copyWith(winner: () => PlayerColor.red, phase: GamePhase.gameFinished);
+    final over = rolled.copyWith(finishOrder: [PlayerColor.red], phase: GamePhase.gameFinished);
     expect(check(PlayerColor.red, st: over), RejectReason.matchFinished);
   });
 

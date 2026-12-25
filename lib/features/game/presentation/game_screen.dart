@@ -41,11 +41,13 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   late final RulesEngine _engine;
   late final AudioService _audio;
   StreamSubscription<PlayerColor>? _finishSub;
+  StreamSubscription<PlayerColor>? _placedSub;
   StreamSubscription<(PlayerColor, String)>? _emoteSub;
   StreamSubscription<String>? _endedSub;
   bool _leftByMenu = false;
   bool _loading = true;
   PlayerColor? _winner;
+  bool _recorded = false;
   String? _emote;
   Timer? _emoteTimer;
 
@@ -81,6 +83,10 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
             },
     );
     _finishSub = _controller.onFinished.listen(_onFinished);
+    _placedSub = _controller.onPlaced.listen((_) => _recordResult());
+    // Resuming after this player finished: already in the statistics.
+    final start = _controller.state;
+    _recorded = !start.isFinished && start.finishOrder.contains(_controller.localColor);
     final link = widget.link;
     if (link != null) {
       _emoteSub = link.emotes.listen((e) {
@@ -114,11 +120,15 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     await _controller.start();
   }
 
-  void _onFinished(PlayerColor winner) {
-    if (!mounted) return;
+  /// Records this device's result once: as soon as its player is done, so
+  /// leaving while the others play on does not lose it.
+  void _recordResult() {
     final s = _controller.state;
     final mine = _controller.localColor;
-    if (mine != null) {
+    if (_recorded || !mounted) return;
+    if (mine != null && (s.isFinished || s.finishOrder.contains(mine))) {
+      _recorded = true;
+      final winner = s.winner!;
       final me = s.playerOf(mine);
       ref
           .read(statsProvider.notifier)
@@ -129,6 +139,11 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
             tokensHome: me.finishedCount(_engine.finish),
           );
     }
+  }
+
+  void _onFinished(PlayerColor winner) {
+    if (!mounted) return;
+    _recordResult();
     setState(() => _winner = winner);
   }
 
@@ -148,6 +163,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _finishSub?.cancel();
+    _placedSub?.cancel();
     _emoteSub?.cancel();
     _endedSub?.cancel();
     _emoteTimer?.cancel();
@@ -228,6 +244,28 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
           fit: StackFit.expand,
           children: [
             Positioned.fill(child: _renderer.buildView(onTap: _controller.onBoardTap)),
+            ListenableBuilder(
+              listenable: Listenable.merge([_controller, _renderer]),
+              builder: (context, _) {
+                final order = _controller.state.finishOrder;
+                if (order.isEmpty || _controller.state.isFinished) return const SizedBox.shrink();
+                return IgnorePointer(
+                  child: Stack(
+                    children: [
+                      for (final (i, color) in order.indexed)
+                        if (_renderer.yardScreenPosition(color) case final p?)
+                          Positioned(
+                            left: p.dx - 40 * u,
+                            top: p.dy - 24 * u,
+                            width: 80 * u,
+                            height: 48 * u,
+                            child: _PlaceBadge(place: i + 1, name: _controller.state.playerOf(color).seat.name),
+                          ),
+                    ],
+                  ),
+                );
+              },
+            ),
             ListenableBuilder(
               listenable: _controller,
               builder: (context, _) => _Hud(
@@ -634,4 +672,49 @@ class _RaysPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RaysPainter old) => old.flip != flip;
+}
+
+/// Final place of a player who is done, shown in their empty yard.
+class _PlaceBadge extends StatelessWidget {
+  const _PlaceBadge({required this.place, required this.name});
+  final int place;
+  final String name;
+
+  static const _colors = [
+    [Color(0xFFFFF0A0), Color(0xFFFFC21A), Color(0xFFE09000)],
+    [Color(0xFFFFFFFF), Color(0xFFCBD3DF), Color(0xFF95A1B3)],
+    [Color(0xFFFFD9B0), Color(0xFFDD9350), Color(0xFFA95F24)],
+  ];
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$name finished ${GameController.placeLabel(place)}',
+    excludeSemantics: true,
+    child: FittedBox(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: _colors[(place - 1).clamp(0, 2)],
+          ),
+          border: Border.all(color: Colors.white, width: 2.5),
+          boxShadow: const [BoxShadow(color: Color(0x55000000), offset: Offset(0, 3), blurRadius: 5)],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.emoji_events_rounded, size: 24, color: Color(0xFF4A2A06)),
+            const SizedBox(width: 4),
+            Text(
+              GameController.placeLabel(place),
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 21, color: Color(0xFF4A2A06)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

@@ -167,15 +167,47 @@ void main() {
   });
 
   test('20. a player wins only after all four tokens finish', () {
-    final s = place(newGame(), {red: [finish, finish, finish - 2, finish - 1]});
+    final s = place(newGame(colors: [red, yellow]), {red: [finish, finish, finish - 2, finish - 1]});
     final m1 = rollAndMove(s, 1, 3);
-    expect(m1.winner, isNull);
+    expect(m1.place, isNull);
     expect(m1.finishedToken, isTrue);
     expect(m1.state.phase, GamePhase.waitingForRoll);
     final m2 = rollAndMove(m1.state, 2, 2);
-    expect(m2.winner, red);
+    expect(m2.place, 1);
+    expect(m2.state.finishOrder, [red, yellow], reason: 'two players: the other one is last');
     expect(m2.state.phase, GamePhase.gameFinished);
     expect(() => engine.applyRoll(m2.state, 3), throwsA(isA<IllegalActionException>()));
+  });
+
+  test('20b. four players: play goes on until three are home, the fourth is last', () {
+    const green = PlayerColor.green, blue = PlayerColor.blue;
+    final almost = [finish, finish, finish, finish - 6];
+    var s = place(newGame(), {red: almost, green: almost, yellow: almost, blue: [3, kInBase, kInBase, kInBase]});
+    final first = rollAndMove(s, 6, 3);
+    expect(first.place, 1);
+    expect(first.extraTurn, isFalse, reason: 'no bonus roll once everything is home');
+    expect(first.state.isFinished, isFalse);
+    expect(first.state.winner, red);
+    s = first.state;
+    expect(s.currentPlayer.color, green);
+    s = engine.applyRoll(s, 1).state;
+    s = engine.applyMove(s, s.legalMoves.first.token).state;
+    s = engine.applyRoll(s, 1).state; // yellow
+    s = engine.applyMove(s, s.legalMoves.first.token).state;
+    s = rollAndMove(s, 1, 0).state; // blue
+    expect(s.currentPlayer.color, green, reason: 'red is skipped');
+    s = GameState.fromJson(s.toJson());
+    expect(s.finishOrder, [red], reason: 'places survive save and resume');
+
+    s = place(s, {green: almost, yellow: almost});
+    final second = rollAndMove(s, 6, 3);
+    expect(second.place, 2);
+    expect(second.state.isFinished, isFalse);
+    final third = rollAndMove(second.state, 6, 3);
+    expect(third.place, 3);
+    expect(third.state.isFinished, isTrue);
+    expect(third.state.finishOrder, [red, green, yellow, blue]);
+    expect(engine.standings(third.state).map((p) => p.color), [red, green, yellow, blue]);
   });
 
   test('21. no legal move passes the turn automatically', () {

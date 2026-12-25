@@ -7,7 +7,7 @@ import '../../game/domain/rules/ludo_rules.dart';
 /// Wi-Fi / hotspot play: one phone hosts, the others connect over the local
 /// network with a WebSocket. JSON text frames, field `t` is the type.
 abstract final class LanConfig {
-  static const protocol = 1;
+  static const protocol = 2;
   static const appTag = 'hoppy-ludo-3d';
   static const basePort = 4040;
   static const portAttempts = 10;

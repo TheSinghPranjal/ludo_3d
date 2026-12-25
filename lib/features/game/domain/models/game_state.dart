@@ -180,7 +180,7 @@ class GameState {
     this.consecutiveSixes = 0,
     this.legalMoves = const [],
     this.history = const [],
-    this.winner,
+    this.finishOrder = const [],
     this.turnNumber = 1,
     this.version = 0,
   });
@@ -193,7 +193,13 @@ class GameState {
   final int consecutiveSixes;
   final List<Move> legalMoves;
   final List<MoveRecord> history;
-  final PlayerColor? winner;
+
+  /// Players in the order they got every token home. The match goes on until
+  /// only one player is left, who is then added as the last.
+  final List<PlayerColor> finishOrder;
+
+  /// First player home; set while the others still play for the next places.
+  PlayerColor? get winner => finishOrder.firstOrNull;
   final int turnNumber;
 
   /// Monotonic version; bumped by every committed engine transition.
@@ -213,7 +219,7 @@ class GameState {
     int? consecutiveSixes,
     List<Move>? legalMoves,
     List<MoveRecord>? history,
-    PlayerColor? Function()? winner,
+    List<PlayerColor>? finishOrder,
     int? turnNumber,
     int? version,
   }) =>
@@ -226,7 +232,7 @@ class GameState {
         consecutiveSixes: consecutiveSixes ?? this.consecutiveSixes,
         legalMoves: List.unmodifiable(legalMoves ?? this.legalMoves),
         history: List.unmodifiable(history ?? this.history),
-        winner: winner != null ? winner() : this.winner,
+        finishOrder: List.unmodifiable(finishOrder ?? this.finishOrder),
         turnNumber: turnNumber ?? this.turnNumber,
         version: version ?? this.version,
       );
@@ -240,7 +246,7 @@ class GameState {
         'consecutiveSixes': consecutiveSixes,
         'legalMoves': [for (final m in legalMoves) m.toJson()],
         'history': [for (final h in history) h.toJson()],
-        'winner': winner?.name,
+        'finishOrder': [for (final c in finishOrder) c.name],
         'turnNumber': turnNumber,
         'version': version,
       };
@@ -261,7 +267,9 @@ class GameState {
           for (final h in j['history'] as List? ?? const [])
             MoveRecord.fromJson(Map<String, dynamic>.from(h as Map)),
         ]),
-        winner: j['winner'] == null ? null : PlayerColor.values.byName(j['winner'] as String),
+        finishOrder: List.unmodifiable([
+          for (final c in j['finishOrder'] as List? ?? const []) PlayerColor.values.byName(c as String),
+        ]),
         turnNumber: j['turnNumber'] as int? ?? 1,
         version: j['version'] as int? ?? 0,
       );

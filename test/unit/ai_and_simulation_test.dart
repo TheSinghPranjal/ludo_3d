@@ -66,7 +66,11 @@ void main() {
           rules: seed.isEven ? LudoRules.classic : LudoRules.indianClassic,
         );
         expect(s.isFinished, isTrue, reason: 'seed $seed did not finish');
-        expect(s.playerOf(s.winner!).tokens, everyElement(geometry.finishProgress));
+        expect(s.finishOrder.toSet(), PlayerColor.values.toSet());
+        for (final c in s.finishOrder.take(3)) {
+          expect(s.playerOf(c).tokens, everyElement(geometry.finishProgress));
+        }
+        expect(s.playerOf(s.finishOrder.last).tokens, isNot(everyElement(geometry.finishProgress)));
       }
     });
 

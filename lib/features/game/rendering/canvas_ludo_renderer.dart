@@ -405,6 +405,20 @@ class CanvasLudoRenderer extends ChangeNotifier implements LudoBoardRenderer {
   }
 
   @override
+  Future<void> celebratePlace(PlayerColor color) async {
+    _effects.confetti(Vector3.zero());
+    final all = _actors.values.where((a) => a.ref.color == color).toList();
+    await Future.wait([for (final a in all) a.celebrate(tweens, animation.scaled(1200), jumps: 2)]);
+  }
+
+  /// Screen position of a yard's centre, or null before the first frame.
+  Offset? yardScreenPosition(PlayerColor color) {
+    if (!_loaded || _fitSize == Size.zero) return null;
+    final c = ClassicBoardGeometry.gridToWorld(geometry.baseCentre(color));
+    return camera.project(Vector3(c.x, 0.2, c.z));
+  }
+
+  @override
   Future<void> playVictory(PlayerColor color) async {
     _won = true;
     _yardGlow?.visible = false;

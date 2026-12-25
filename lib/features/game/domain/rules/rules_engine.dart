@@ -47,7 +47,7 @@ class MoveResult {
     required this.captured,
     required this.finishedToken,
     required this.extraTurn,
-    required this.winner,
+    this.place,
   });
 
   final GameState state;
@@ -61,7 +61,10 @@ class MoveResult {
   final List<TokenRef> captured;
   final bool finishedToken;
   final bool extraTurn;
-  final PlayerColor? winner;
+
+  /// 1 for the winner, 2 for second… when this move brought the player's last
+  /// token home; otherwise null.
+  final int? place;
 }
 
 /// Pure, deterministic Ludo rules. No Flutter, no rendering, no randomness.
@@ -175,7 +178,14 @@ class RulesEngine {
   // ---------------------------------------------------------------------------
   // Transitions
 
-  int _nextIndex(GameState s) => (s.currentPlayerIndex + 1) % s.players.length;
+  /// Next seat clockwise that is still playing.
+  int _nextIndex(GameState s) {
+    var i = s.currentPlayerIndex;
+    do {
+      i = (i + 1) % s.players.length;
+    } while (s.finishOrder.contains(s.players[i].color) && i != s.currentPlayerIndex);
+    return i;
+  }
 
   RollResult applyRoll(GameState s, int dice) {
     if (s.phase != GamePhase.waitingForRoll) {
@@ -282,12 +292,19 @@ class RulesEngine {
     final record = MoveRecord(turn: s.turnNumber, color: mover.color, dice: dice, move: move, captured: captured);
 
     if (won) {
-      final next = s.copyWith(
-        players: players,
-        phase: GamePhase.gameFinished,
+      // The player leaves the turn order; bonus rolls would be useless. When
+      // a single player remains, they take the last place and the match ends.
+      final order = [...s.finishOrder, mover.color];
+      final left = [for (final p in players) if (!order.contains(p.color)) p.color];
+      final over = left.length <= 1;
+      final after = s.copyWith(players: players, finishOrder: over ? [...order, ...left] : order);
+      final next = after.copyWith(
+        currentPlayerIndex: over ? moverIdx : _nextIndex(after),
+        phase: over ? GamePhase.gameFinished : GamePhase.waitingForRoll,
+        consecutiveSixes: 0,
         legalMoves: const [],
         history: [...s.history, record],
-        winner: () => mover.color,
+        turnNumber: over ? s.turnNumber : s.turnNumber + 1,
         version: s.version + 1,
       );
       return MoveResult(
@@ -298,7 +315,7 @@ class RulesEngine {
         captured: captured,
         finishedToken: true,
         extraTurn: false,
-        winner: mover.color,
+        place: order.length,
       );
     }
 
@@ -323,7 +340,6 @@ class RulesEngine {
       captured: captured,
       finishedToken: finished,
       extraTurn: extra,
-      winner: null,
     );
   }
 
@@ -338,16 +354,15 @@ class RulesEngine {
         moves.first;
   }
 
-  /// Players ranked by finished tokens, then total progress (for results).
+  /// Players in finishing order; anyone still playing follows, ranked by
+  /// finished tokens and then total progress.
   List<PlayerState> standings(GameState s) {
     int score(PlayerState p) => p.tokens.fold(0, (a, t) => a + (t < 0 ? 0 : t + 1));
-    final list = [...s.players];
+    final list = [for (final p in s.players) if (!s.finishOrder.contains(p.color)) p];
     list.sort((a, b) {
-      if (a.color == s.winner) return -1;
-      if (b.color == s.winner) return 1;
       final f = b.finishedCount(finish).compareTo(a.finishedCount(finish));
       return f != 0 ? f : score(b).compareTo(score(a));
     });
-    return list;
+    return [for (final c in s.finishOrder) s.playerOf(c), ...list];
   }
 }

@@ -55,6 +55,9 @@ class FakeRenderer extends ChangeNotifier implements LudoBoardRenderer {
   void setSelectableTokens(Set<TokenRef> tokens) => selectable = tokens;
   @override
   Future<void> celebrateSix(PlayerColor color) async {}
+  final placed = <PlayerColor>[];
+  @override
+  Future<void> celebratePlace(PlayerColor color) async => placed.add(color);
   @override
   Future<void> playVictory(PlayerColor color) async {}
   @override
@@ -116,6 +119,9 @@ void main() {
     expect(winner, isNotNull);
     expect(c.state.isFinished, isTrue);
     expect(c.state.playerOf(winner!).tokens, everyElement(geometry.finishProgress));
+    // Two players were placed while the match went on; the third ended it.
+    expect(r.placed, c.state.finishOrder.take(2));
+    expect(c.state.finishOrder.length, 4);
     // Every dice value shown equals the value recorded by the engine, in order.
     expect(r.diceShown, [for (final h in c.state.history) h.dice]);
     // Every animated hop corresponds to exactly one logical step.

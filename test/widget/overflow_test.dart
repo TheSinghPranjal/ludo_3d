@@ -38,7 +38,7 @@ void main() {
   );
   final finished = RulesEngine(ClassicBoardGeometry())
       .newGame(game.seats, game.rules)
-      .copyWith(winner: () => PlayerColor.red);
+      .copyWith(finishOrder: PlayerColor.values);
   final screens = <String, Widget Function()>{
     'home': () => const HomeScreen(),
     'home with saved match': () => const HomeScreen(),

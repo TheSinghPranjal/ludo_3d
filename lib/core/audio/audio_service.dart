@@ -38,6 +38,7 @@ class AudioService {
   final Map<Sfx, DateTime> _lastPlayed = {};
   AudioPlayer? _music;
   bool _musicWanted = false;
+  bool _startingMusic = false;
 
   static const _minInterval = Duration(milliseconds: 55);
 
@@ -75,15 +76,26 @@ class AudioService {
 
   Future<void> startMusic() async {
     _musicWanted = true;
-    if (!enabled || musicVolume <= 0.01) return;
+    // Dragging the volume slider calls this many times in a row.
+    if (!enabled || musicVolume <= 0.01 || _startingMusic) return;
+    _startingMusic = true;
     try {
       _music ??= AudioPlayer()..setReleaseMode(ReleaseMode.loop);
       await _music!.setVolume(musicVolume * 0.6);
       if (_music!.state != PlayerState.playing) {
         await _music!.play(AssetSource('audio/music_garden.wav'));
       }
+      // Settings may have changed while the player was starting.
+      await _music!.setVolume(musicVolume * 0.6);
+      if (!_musicWanted) {
+        await _music!.stop();
+      } else if (musicVolume <= 0.01) {
+        await _music!.pause();
+      }
     } catch (e) {
       debugPrint('music: $e');
+    } finally {
+      _startingMusic = false;
     }
   }
 
@@ -124,8 +136,11 @@ class AudioService {
   }
 }
 
+/// Turned off in tests, where no audio plugin exists.
+final audioEnabledProvider = Provider<bool>((_) => true);
+
 final audioServiceProvider = Provider<AudioService>((ref) {
-  final audio = AudioService();
+  final audio = AudioService(enabled: ref.read(audioEnabledProvider));
   audio.applySettings(ref.read(settingsProvider));
   ref.listen(settingsProvider, (_, next) => audio.applySettings(next));
   ref.onDispose(audio.dispose);

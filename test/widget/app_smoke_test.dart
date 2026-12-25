@@ -19,7 +19,7 @@ Future<Widget> app(Widget home) async {
   return ProviderScope(
     overrides: [
       localStoreProvider.overrideWithValue(LocalStore(prefs)),
-      audioServiceProvider.overrideWithValue(AudioService(enabled: false)),
+      audioEnabledProvider.overrideWithValue(false),
     ],
     child: HoppyLudoApp(home: home),
   );
@@ -49,6 +49,49 @@ void main() {
     await frames(tester, 30);
     expect(find.text('START MATCH'), findsOneWidget);
     expect(find.text('Hard'), findsOneWidget);
+  });
+
+  testWidgets('pause menu: music and effects can be muted, restored and lowered', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final config = MatchConfig(
+      mode: MatchMode.passAndPlay,
+      rules: LudoRules.classic,
+      seats: const [
+        PlayerSeat(color: PlayerColor.red, name: 'Me', controller: SeatController.human, characterId: 'panda'),
+        PlayerSeat(color: PlayerColor.yellow, name: 'You', controller: SeatController.human, characterId: 'fox'),
+      ],
+    );
+    await tester.pumpWidget(await app(GameScreen(config: config)));
+    await frames(tester, 30);
+    final scope = ProviderScope.containerOf(tester.element(find.byType(GameScreen)));
+    AppSettings settings() => scope.read(settingsProvider);
+    final audio = scope.read(audioServiceProvider);
+
+    await tester.tap(find.byIcon(Icons.menu_rounded));
+    await frames(tester, 30);
+    expect(find.text('Paused'), findsOneWidget);
+    final before = settings().musicVolume;
+    await tester.tap(find.byTooltip('Turn off music'));
+    await frames(tester, 3);
+    expect(settings().musicVolume, 0);
+    expect(audio.musicVolume, 0, reason: 'applies at once');
+    expect(settings().sfxVolume, greaterThan(0));
+    await tester.tap(find.byTooltip('Turn on music'));
+    await frames(tester, 3);
+    expect(settings().musicVolume, before);
+
+    final slider = tester.getRect(find.byType(Slider).first);
+    await tester.tapAt(Offset(slider.left + slider.width * 0.2, slider.center.dy));
+    await frames(tester, 3);
+    expect(audio.musicVolume, closeTo(0.2, 0.051));
+
+    await tester.tap(find.text('RESUME'));
+    await frames(tester, 30);
+    expect(find.text('Paused'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('game screen loads the 3D board, rolls on tap and locks input while rolling', (tester) async {

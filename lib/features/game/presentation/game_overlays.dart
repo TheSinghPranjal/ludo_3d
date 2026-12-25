@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/widgets.dart';
+import '../../../core/settings/app_settings.dart';
+import '../../../core/audio/audio_service.dart';
 import '../../customization/domain/board_themes.dart';
 import '../domain/models/game_state.dart';
 import '../domain/rules/ludo_rules.dart';
@@ -188,6 +191,8 @@ Future<GameMenuResult?> showGameMenu(BuildContext context, {required LudoRules r
           children: [
             Text(quitLabel == null ? 'Paused' : 'Menu', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
+            const SoundControls(),
+            const SizedBox(height: 12),
             Text('Rules in this match', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             for (final line in rules.describe())
@@ -222,4 +227,134 @@ Future<GameMenuResult?> showGameMenu(BuildContext context, {required LudoRules r
       ),
     ),
   );
+}
+
+/// Music, sound effect and vibration controls for the pause menu. Changes
+/// apply at once and are saved with the other settings.
+class SoundControls extends ConsumerStatefulWidget {
+  const SoundControls({super.key});
+
+  @override
+  ConsumerState<SoundControls> createState() => _SoundControlsState();
+}
+
+class _SoundControlsState extends ConsumerState<SoundControls> {
+  static const _defaults = AppSettings();
+
+  // Volumes to go back to when unmuting.
+  double _music = _defaults.musicVolume;
+  double _sfx = _defaults.sfxVolume;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(settingsProvider);
+    final n = ref.read(settingsProvider.notifier);
+    if (s.musicVolume > 0) _music = s.musicVolume;
+    if (s.sfxVolume > 0) _sfx = s.sfxVolume;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 8, 14, 6),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        children: [
+          _VolumeRow(
+            label: 'Music',
+            on: Icons.music_note_rounded,
+            off: Icons.music_off_rounded,
+            value: s.musicVolume,
+            onToggle: () => n.update((x) => x.copyWith(musicVolume: x.musicVolume > 0 ? 0 : _music)),
+            onChanged: (v) => n.update((x) => x.copyWith(musicVolume: v)),
+          ),
+          _VolumeRow(
+            label: 'Sound effects',
+            on: Icons.volume_up_rounded,
+            off: Icons.volume_off_rounded,
+            value: s.sfxVolume,
+            onToggle: () => n.update((x) => x.copyWith(sfxVolume: x.sfxVolume > 0 ? 0 : _sfx)),
+            onChanged: (v) => n.update((x) => x.copyWith(sfxVolume: v)),
+            // Lets the player hear the level they picked.
+            onChangeEnd: (_) => ref.read(audioServiceProvider).play(Sfx.click),
+          ),
+          Row(
+            children: [
+              const SizedBox(width: 48, child: Icon(Icons.vibration_rounded, color: AppColors.leaf)),
+              const SizedBox(width: 6),
+              const Expanded(child: Text('Vibration', style: TextStyle(fontWeight: FontWeight.w800))),
+              Switch(
+                value: s.vibration,
+                activeTrackColor: AppColors.leaf,
+                onChanged: (v) => n.update((x) => x.copyWith(vibration: v)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VolumeRow extends StatelessWidget {
+  const _VolumeRow({
+    required this.label,
+    required this.on,
+    required this.off,
+    required this.value,
+    required this.onToggle,
+    required this.onChanged,
+    this.onChangeEnd,
+  });
+  final String label;
+  final IconData on;
+  final IconData off;
+  final double value;
+  final VoidCallback onToggle;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = value <= 0;
+    const bold = TextStyle(fontWeight: FontWeight.w800);
+    return Row(
+      children: [
+        IconButton(
+          tooltip: muted ? 'Turn on ${label.toLowerCase()}' : 'Turn off ${label.toLowerCase()}',
+          onPressed: onToggle,
+          icon: Icon(muted ? off : on, color: muted ? AppColors.inkSoft : AppColors.leaf),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: bold)),
+                  Text(muted ? 'Off' : '${(value * 100).round()}%', style: bold),
+                ],
+              ),
+              SizedBox(
+                height: 34,
+                child: SliderTheme(
+                  data: const SliderThemeData(
+                    trackHeight: 8,
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    tickMarkShape: RoundSliderTickMarkShape(tickMarkRadius: 0),
+                  ),
+                  child: Slider(
+                    value: value.clamp(0.0, 1.0),
+                    divisions: 20,
+                    activeColor: AppColors.leaf,
+                    inactiveColor: const Color(0xFFD9E2D2),
+                    semanticFormatterCallback: (v) => '$label ${(v * 100).round()} percent',
+                    onChanged: onChanged,
+                    onChangeEnd: onChangeEnd,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
