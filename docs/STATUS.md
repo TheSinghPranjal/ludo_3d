@@ -30,5 +30,5 @@
 
 * Internet multiplayer (left out on purpose; Wi-Fi Play only – see `docs/WIFI.md`).
 * GLB character packs (procedural characters ship today).
-* Localisation beyond English, analytics backend, iOS app icon (still the Flutter default).
+* Localisation beyond English, analytics backend.
 * 5/6-player boards (geometry interface supports them; no layout built).
